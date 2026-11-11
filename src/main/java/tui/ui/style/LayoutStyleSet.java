@@ -21,181 +21,158 @@ import tui.utils.TUIColors;
 import java.awt.*;
 import java.util.function.BiConsumer;
 
+/**
+ * Manages the style of an element except text style. This class manages normal style and hover style as well.
+ */
 public class LayoutStyleSet extends StyleSet {
 
-	private Icon m_icon = null;
-	private String m_backgroundColor = null;
-	private String m_borderStyle = null;
-	private String m_borderColor = null;
-	private String m_borderWidth = null;
-	private String m_borderRadius_px = null;
-	private String m_boxShadow = null;
+	private final LayoutGenericStyleSet m_normal = new LayoutGenericStyleSet();
+	private LayoutGenericStyleSet m_hover = null;
 
-	private String m_cursor = null;
-
-	private Style.Padding m_padding = null;
-	private Style.Margin m_margin = null;
-	private String m_width = null;
-	private String m_height = null;
-	private String m_display = null;
-	private String m_pageBreak = null;
+	public LayoutGenericStyleSet hover() {
+		if(m_hover == null) {
+			m_hover = new LayoutGenericStyleSet();
+		}
+		return m_hover;
+	}
 
 	public LayoutStyleSet setDisplayInlineBlock() {
-		m_display = "inline-block";
+		m_normal.setDisplayInlineBlock();
 		return this;
 	}
 
 	public LayoutStyleSet setIcon(SVG svg) {
-		m_icon = new Icon(svg);
+		m_normal.setIcon(svg);
 		return this;
 	}
 
 	public LayoutStyleSet setNoBorder() {
-		m_borderStyle = "none";
+		m_normal.setNoBorder();
 		return this;
 	}
 
 	public LayoutStyleSet setBorderColor(TUIColors.ColorHSL color) {
-		return setBorderColor(TUIColors.toCSSHex(color));
+		m_normal.setBorderColor(color);
+		return this;
 	}
 
 	public LayoutStyleSet setBorderColor(Color color) {
-		return setBorderColor(TUIColors.toCSSHex(color));
+		m_normal.setBorderColor(color);
+		return this;
 	}
 
 	public LayoutStyleSet setBorderColor(String cssValue) {
-		m_borderColor = cssValue;
-		m_borderStyle = "solid";
+		m_normal.setBorderColor(cssValue);
 		return this;
 	}
 
 	public LayoutStyleSet setBorderWidth_px(int top, int right, int bottom, int left) {
-		m_borderWidth = String.format("%dpx %dpx %dpx %dpx", top, right, bottom, left);
+		m_normal.setBorderWidth_px(top, right, bottom, left);
 		return this;
 	}
 
 	public LayoutStyleSet setBorderWidth_px(int width_px) {
-		m_borderWidth = String.format("%dpx", width_px);
+		m_normal.setBorderWidth_px(width_px);
 		return this;
 	}
 
 	public LayoutStyleSet setBorderRadius_px(int radius_px) {
-		m_borderRadius_px = String.format("%dpx", radius_px);
+		m_normal.setBorderRadius_px(radius_px);
 		return this;
 	}
 
 	public LayoutStyleSet setBorderRadius_px(int topLeftRadius_px, int topRightRadius_px, int bottomRightRadius_px,
 			int bottomLeftRadius_px) {
-		m_borderRadius_px = String.format("%dpx %dpx %dpx %dpx",
-				topLeftRadius_px, topRightRadius_px, bottomRightRadius_px, bottomLeftRadius_px);
+		m_normal.setBorderRadius_px(topLeftRadius_px, topRightRadius_px, bottomRightRadius_px, bottomLeftRadius_px);
 		return this;
 	}
 
 	public LayoutStyleSet setBoxShadow(int x_px, int y_px, int blurRadius_px, int spreadRadius_px, TUIColors.ColorHSL color) {
-		m_boxShadow = String.format("%dpx %dpx %dpx %dpx %s", x_px, y_px, blurRadius_px, spreadRadius_px, TUIColors.toCSSHex(color));
+		m_normal.setBoxShadow(x_px, y_px, blurRadius_px, spreadRadius_px, color);
 		return this;
 	}
 
 	public LayoutStyleSet setNoBoxShadow() {
-		m_boxShadow = "none";
+		m_normal.setNoBoxShadow();
 		return this;
 	}
 
 	public LayoutStyleSet setCursorPointingHand() {
-		m_cursor = "pointer";
+		m_normal.setCursorPointingHand();
 		return this;
 	}
 
 	public LayoutStyleSet setBackgroundColor(String cssValue) {
-		m_backgroundColor = cssValue;
+		m_normal.setBackgroundColor(cssValue);
 		return this;
 	}
 
 	public LayoutStyleSet setBackgroundColor(Color color) {
-		m_backgroundColor = TUIColors.toCSSHex(color);
+		m_normal.setBackgroundColor(color);
 		return this;
 	}
 
 	public LayoutStyleSet setBackgroundColor(TUIColors.ColorHSL color) {
-		m_backgroundColor = TUIColors.toCSSHex(color);
+		m_normal.setBackgroundColor(color);
 		return this;
 	}
 
 	public LayoutStyleSet setNoBackground() {
-		m_backgroundColor = "transparent";
+		m_normal.setNoBackground();
 		return this;
 	}
 
 	public LayoutStyleSet setPadding(int top, int right, int bottom, int left) {
-		m_padding = new Style.Padding(top, right, bottom, left);
+		m_normal.setPadding(top, right, bottom, left);
 		return this;
 	}
 
 	public LayoutStyleSet setMargin(int top, int right, int bottom, int left) {
-		m_margin = new Style.Margin(top, right, bottom, left);
+		m_normal.setMargin(top, right, bottom, left);
 		return this;
 	}
 
 	public LayoutStyleSet setWidth_px(int width_px) {
-		m_width = String.format("%dpx", width_px);
+		m_normal.setWidth_px(width_px);
 		return this;
 	}
 
 	public LayoutStyleSet setWidth_percent(int width_percent) {
-		m_width = String.format("%d%%", width_percent);
+		m_normal.setWidth_percent(width_percent);
 		return this;
 	}
 
 	public LayoutStyleSet setWidthAuto() {
-		m_width = "auto";
+		m_normal.setWidthAuto();
 		return this;
 	}
 
 	public LayoutStyleSet setWidthFitContent() {
-		m_width = "fit-content";
+		m_normal.setWidthFitContent();
 		return this;
 	}
 
 	public LayoutStyleSet setHeight_px(int height_px) {
-		m_height = String.format("%dpx", height_px);
+		m_normal.setHeight_px(height_px);
 		return this;
 	}
 
 	public LayoutStyleSet setHeight_percent(int height_percent) {
-		m_height = String.format("%d%%", height_percent);
+		m_normal.setHeight_percent(height_percent);
 		return this;
 	}
 
 	public LayoutStyleSet setAvoidPageBreak() {
-		m_pageBreak = "avoid";
+		m_normal.setAvoidPageBreak();
 		return this;
 	}
 
 	@Override
-	<T> void apply(T node, BiConsumer<T, Property> setter) {
-		setStylePropertyIfDefined(node, "background-color", m_backgroundColor, setter);
-		setStylePropertyIfDefined(node, "border-style", m_borderStyle, setter);
-		setStylePropertyIfDefined(node, "border-color", m_borderColor, setter);
-		setStylePropertyIfDefined(node, "border-width", m_borderWidth, setter);
-		setStylePropertyIfDefined(node, "border-radius", m_borderRadius_px, setter);
-		setStylePropertyIfDefined(node, "box-shadow", m_boxShadow, setter);
+	<T> void apply(T node, BiConsumer<T, StyleSet.Property> setter, BiConsumer<T, StyleSet.Property> setterHover) {
+		m_normal.apply(node, setter);
 
-		setStylePropertyIfDefined(node, "cursor", m_cursor, setter);
-		setStylePropertyIfDefined(node, "width", m_width, setter);
-		setStylePropertyIfDefined(node, "height", m_height, setter);
-		setStylePropertyIfDefined(node, "display", m_display, setter);
-		setStylePropertyIfDefined(node, "page-break-inside", m_pageBreak, setter);
-
-		if(m_margin != null) {
-			setStylePropertyIfDefined(node, "margin", String.format("%dpx %dpx %dpx %dpx",
-					m_margin.top_px(), m_margin.right_px(), m_margin.bottom_px(), m_margin.left_px()), setter);
-		}
-		if(m_padding != null) {
-			setStylePropertyIfDefined(node, "padding", String.format("%dpx %dpx %dpx %dpx",
-					m_padding.top_px(), m_padding.right_px(), m_padding.bottom_px(), m_padding.left_px()), setter);
-		}
-		if(m_icon != null) {
-			m_icon.applyStyle(node, setter);
+		if(m_hover != null) {
+			m_hover.apply(node, setterHover);
 		}
 	}
 

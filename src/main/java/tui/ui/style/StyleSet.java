@@ -33,18 +33,33 @@ public abstract class StyleSet {
 		m_overriddenProperties.put(name, value);
 	}
 
-	public String toCSS(String selector) {
-		final Map<String, String> styleProperties = new HashMap<>();
-		apply(styleProperties, (map, property) -> map.put(property.name, property.value));
+	private record BiMapOfProperties(Map<String, String> normalProperties, Map<String, String> hoverProperties) {
+	}
 
-		final String styleAttributes = computeStyleAttribute(styleProperties);
-		return String.format("%s { %s }", selector, styleAttributes);
+	public String toCSS(String selector) {
+		final Map<String, String> normalProperties = new HashMap<>();
+		final Map<String, String> hoverProperties = new HashMap<>();
+		apply(new BiMapOfProperties(normalProperties, hoverProperties),
+				(bimap, property) -> bimap.normalProperties.put(property.name, property.value),
+				(bimap, property) -> bimap.hoverProperties.put(property.name, property.value));
+
+		final StringBuilder result = new StringBuilder();
+		result.append(String.format("%s { %s }", selector, computeStyleAttribute(normalProperties)));
+		if(!hoverProperties.isEmpty()) {
+			result.append(" ")
+					.append(String.format("%s:hover { %s }", selector, computeStyleAttribute(hoverProperties)));
+		}
+
+		return result.toString();
 	}
 
 	public void apply(HTMLNode node) {
 		final BiConsumer<HTMLNode, Property> setter = (htmlNode, property)
 				-> htmlNode.setStyleProperty(property.name, replaceDoubleQuotesWithSimpleQuotes(property.value));
-		apply(node, setter);
+		final BiConsumer<HTMLNode, Property> setterHover = (htmlNode, property)
+				-> htmlNode.setStylePropertyHover(property.name, replaceDoubleQuotesWithSimpleQuotes(property.value));
+
+		apply(node, setter, setterHover);
 		for(Map.Entry<String, String> overrideEntry : m_overriddenProperties.entrySet()) {
 			setStylePropertyIfDefined(node, overrideEntry.getKey(), replaceDoubleQuotesWithSimpleQuotes(overrideEntry.getValue()), setter);
 		}
@@ -53,7 +68,9 @@ public abstract class StyleSet {
 	public void apply(JsonMap node) {
 		final BiConsumer<JsonMap, Property> setter = (map, property)
 				-> map.setStyleProperty(property.name, replaceDoubleQuotesWithSimpleQuotes(property.value));
-		apply(node, setter);
+		final BiConsumer<JsonMap, Property> setterHover = (map, property)
+				-> map.setStylePropertyHover(property.name, replaceDoubleQuotesWithSimpleQuotes(property.value));
+		apply(node, setter, setterHover);
 		for(Map.Entry<String, String> overrideEntry : m_overriddenProperties.entrySet()) {
 			setStylePropertyIfDefined(node, overrideEntry.getKey(), replaceDoubleQuotesWithSimpleQuotes(overrideEntry.getValue()), setter);
 		}
@@ -80,9 +97,9 @@ public abstract class StyleSet {
 	record Property(String name, String value) {
 	}
 
-	abstract <T> void apply(T node, BiConsumer<T, Property> setter);
+	abstract <T> void apply(T node, BiConsumer<T, Property> setter, BiConsumer<T, Property> setterHover);
 
-	<T> void setStylePropertyIfDefined(@NotNull T node, @NotNull String name, @Nullable String value,
+	static <T> void setStylePropertyIfDefined(@NotNull T node, @NotNull String name, @Nullable String value,
 			BiConsumer<T, Property> setter) {
 		if(value != null) {
 			setter.accept(node, new Property(name, value));

@@ -35,6 +35,7 @@ public class HTMLNode {
 	private String m_tagName;
 	private final Map<String, String> m_attributes = new LinkedHashMap<>();
 	private final Map<String, String> m_styleProperties = new TreeMap<>();
+	private final Map<String, String> m_stylePropertiesHover = new TreeMap<>();
 	private final List<HTMLNode> m_children = new ArrayList<>();
 	private StringBuilder m_text = new StringBuilder();
 	private int m_prettyPrintDepth = 0;
@@ -85,6 +86,11 @@ public class HTMLNode {
 
 	public HTMLNode setStyleProperties(Map<String, String> properties) {
 		m_styleProperties.putAll(properties);
+		return this;
+	}
+
+	public HTMLNode setStylePropertyHover(String key, String value) {
+		m_stylePropertiesHover.put(key, value);
 		return this;
 	}
 
@@ -190,6 +196,33 @@ public class HTMLNode {
 			result.append(" style")
 					.append("=\"")
 					.append(StyleSet.computeStyleAttribute(m_styleProperties))
+					.append("\"");
+		}
+		if(!m_stylePropertiesHover.isEmpty()) {
+			final StringBuilder onmouseover = new StringBuilder();
+			final StringBuilder onmouseout = new StringBuilder();
+			for(Map.Entry<String, String> hoverProperty : m_stylePropertiesHover.entrySet()) {
+				final String key = hoverProperty.getKey();
+				onmouseover.append("this.style.setProperty('")
+						.append(key)
+						.append("','")
+						.append(hoverProperty.getValue())
+						.append("');");
+
+				if(m_styleProperties.containsKey(key)) {
+					onmouseout.append("this.style.setProperty('")
+							.append(key)
+							.append("','")
+							.append(m_styleProperties.get(key))
+							.append("');");
+				} else {
+					onmouseout.append("this.style.removeProperty('")
+							.append(key)
+							.append("');");
+				}
+			}
+			result.append(" onmouseover=\"").append(onmouseover)
+					.append("\" onmouseout=\"").append(onmouseout)
 					.append("\"");
 		}
 

@@ -50,12 +50,12 @@ public class CombinedStyleSet extends StyleSet {
 	}
 
 	@Override
-	<T> void apply(T node, BiConsumer<T, Property> setter) {
+	<T> void apply(T node, BiConsumer<T, Property> setter, BiConsumer<T, Property> setterHover) {
 		if(m_layout != null) {
-			m_layout.apply(node, setter);
+			m_layout.apply(node, setter, setterHover);
 		}
 		if(m_text != null) {
-			m_text.apply(node, setter);
+			m_text.apply(node, setter, setterHover);
 		}
 	}
 }

@@ -106,7 +106,7 @@ public class TextStyleSet extends StyleSet {
 	}
 
 	@Override
-	<T> void apply(T node, BiConsumer<T, Property> setter) {
+	<T> void apply(T node, BiConsumer<T, Property> setter, BiConsumer<T, Property> setterHover) {
 		setStylePropertyIfDefined(node, "color", m_color, setter);
 		setStylePropertyIfDefined(node, "font-size", m_fontSize, setter);
 		setStylePropertyIfDefined(node, "font-family", m_fontFamily, setter);

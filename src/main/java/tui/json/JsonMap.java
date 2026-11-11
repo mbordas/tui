@@ -188,6 +188,15 @@ public class JsonMap extends JsonObject {
 		style.setAttribute(name, value);
 	}
 
+	public void setStylePropertyHover(String name, String value) {
+		JsonMap style = getMap("style:hover");
+		if(style == null) {
+			style = new JsonMap(null);
+			setChild("style:hover", style);
+		}
+		style.setAttribute(name, value);
+	}
+
 	@Override
 	public String toJson() {
 		StringBuilder result = new StringBuilder();

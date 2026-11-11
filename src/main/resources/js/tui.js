@@ -359,6 +359,21 @@ function createComponent(json, idMap) {
 			style += key + ':' + value + ';';
 		});
 		elementToBeStyled.setAttribute('style', style);
+
+		if(json['style:hover'] != null) {
+			let onmouseover = '';
+			let onmouseout = '';
+			Object.entries(json['style:hover']).forEach(([key, value]) => {
+				onmouseover += "this.style.setProperty('" + key + "','" + value + "');";
+				if(json['style'].hasOwnProperty(key)) {
+					onmouseout += "this.style.setProperty('" + key + "','" + json['style'][key] + "');";
+				} else {
+					onmouseout += "this.style.removeProperty('" + key + "')";
+				}
+			});
+			elementToBeStyled.setAttribute('onmouseover', onmouseover);
+			elementToBeStyled.setAttribute('onmouseout', onmouseout);
+		}
 	}
 
 	if(result != null) {

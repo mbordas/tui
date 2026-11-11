@@ -21,6 +21,7 @@ import org.openqa.selenium.JavascriptExecutor;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.firefox.FirefoxDriver;
 import org.openqa.selenium.firefox.FirefoxOptions;
+import org.openqa.selenium.interactions.Actions;
 import tui.html.HTMLFetchErrorMessage;
 import tui.test.components.TFormTest;
 import tui.test.components.TModalFormTest;
@@ -749,6 +750,11 @@ public class Browser implements Closeable {
 				"});" +
 				"document.elementFromPoint(x, y).dispatchEvent(evt);";
 		m_driver.executeScript(script, svgElement, xOffset_px, yOffset_px);
+	}
+
+	public void moveTo(WebElement element) {
+		final Actions actions = new Actions(m_driver);
+		actions.moveToElement(element).perform();
 	}
 
 }
