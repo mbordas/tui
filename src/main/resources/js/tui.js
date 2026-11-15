@@ -1364,6 +1364,22 @@ function instrumentNavButton(element) {
 		parameterInput.setAttribute('value', SESSION_PARAMS[key]);
 		element.appendChild(parameterInput);
 	}
+
+	element.addEventListener('submit', function (e) {
+		if(window.ctrlPressed) {
+			this.target = '_blank';
+		} else {
+			this.target = '';
+		}
+	});
+
+	window.addEventListener('keydown', e => {
+		window.ctrlPressed = e.ctrlKey;
+	});
+
+	window.addEventListener('keyup', e => {
+		window.ctrlPressed = e.ctrlKey;
+	});
 }
 
 // DOWNLOAD BUTTONS

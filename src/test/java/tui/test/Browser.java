@@ -18,6 +18,7 @@ package tui.test;
 import org.jetbrains.annotations.NotNull;
 import org.openqa.selenium.By;
 import org.openqa.selenium.JavascriptExecutor;
+import org.openqa.selenium.Keys;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.firefox.FirefoxDriver;
 import org.openqa.selenium.firefox.FirefoxOptions;
@@ -97,6 +98,23 @@ public class Browser implements Closeable {
 
 	public String getTitle() {
 		return m_driver.getTitle();
+	}
+
+	public Collection<String> getWindowHandles() {
+		return m_driver.getWindowHandles();
+	}
+
+	/**
+	 * Open the first tab found other than the current one.
+	 */
+	public void switchTab() {
+		final String currentHandle = m_driver.getWindowHandle();
+		for(String handle : m_driver.getWindowHandles()) {
+			if(!handle.equals(currentHandle)) {
+				m_driver.switchTo().window(handle);
+				break;
+			}
+		}
 	}
 
 	public void close() {
@@ -608,6 +626,14 @@ public class Browser implements Closeable {
 					};
 				})();""";
 		m_driver.executeScript(script);
+	}
+
+	public void ctrlClick(WebElement element) {
+		new Actions(m_driver)
+				.keyDown(Keys.CONTROL)
+				.click(element)
+				.keyUp(Keys.CONTROL)
+				.perform();
 	}
 
 	public record ScriptError(String message, String stack) {

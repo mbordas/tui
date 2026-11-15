@@ -18,13 +18,58 @@ package tui.ui.components;
 import org.junit.Test;
 import org.openqa.selenium.By;
 import org.openqa.selenium.WebElement;
+import tui.http.RequestReader;
+import tui.http.TUIBackend;
 import tui.test.Browser;
 import tui.test.TestWithBackend;
 import tui.ui.components.layout.Panel;
 
+import java.io.IOException;
+
 import static org.junit.Assert.assertEquals;
 
 public class NavButtonTest extends TestWithBackend {
+
+	@Test
+	public void ctrlClickShouldOpenInNewTab() throws IOException {
+		final Page pageA = new Page("Page A", "/pagea");
+		pageA.setSessionParameter("parameter_session", "session");
+
+		final NavButton button = pageA.append(new NavButton("Open page B", "/pageb"));
+		button.setParameter("parameter_button", "button");
+
+		try(BackendAndBrowser backendAndBrowser = startAndBrowse(pageA)) {
+			final TUIBackend backend = backendAndBrowser.backend();
+
+			backend.registerPageService(button.getTarget(), (uri, request) -> {
+				final RequestReader requestReader = new RequestReader(request);
+				final String parameterButtonValue = requestReader.getStringParameter("parameter_button");
+				final String parameterSessionValue = requestReader.getStringParameter("parameter_session");
+				final Page result = new Page("Page B", button.getTarget());
+				result.append(new Paragraph())
+						.append(new Paragraph.Text("parameter_button = %s , parameter_session = %s",
+								parameterButtonValue, parameterSessionValue));
+				return result;
+			});
+
+			final Browser browser = backendAndBrowser.browser();
+			final WebElement navButton = browser.getNavButtons().iterator().next();
+
+			assertEquals(1, browser.getWindowHandles().size());
+			assertEquals("Page A", browser.getTitle());
+			//
+			browser.ctrlClick(navButton);
+			wait_s(2);
+			//
+			assertEquals(2, browser.getWindowHandles().size()); // a new tab is opened
+			browser.switchTab();
+
+			assertEquals("Page B", browser.getTitle());
+			final WebElement paragraph = browser.getParagraphsWithText().iterator().next();
+			assertEquals("parameter_button = button , parameter_session = session",
+					paragraph.getText());
+		}
+	}
 
 	@Test
 	public void load() {

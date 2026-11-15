@@ -15,6 +15,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 package tui.ui.components;
 
+import org.jetbrains.annotations.NotNull;
 import tui.html.HTMLNode;
 import tui.json.JsonMap;
 
@@ -37,6 +38,10 @@ public class NavButton extends UIComponentWithText {
 	public NavButton(String label, String target) {
 		m_label = label;
 		m_target = target;
+	}
+
+	public @NotNull String getTarget() {
+		return m_target;
 	}
 
 	public NavButton setParameter(String name, String value) {
@@ -86,4 +91,5 @@ public class NavButton extends UIComponentWithText {
 
 		return result;
 	}
+
 }
