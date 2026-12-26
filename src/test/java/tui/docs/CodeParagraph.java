@@ -61,6 +61,7 @@ import tui.ui.components.svg.CoordinateTransformation;
 import tui.ui.components.svg.SVG;
 import tui.ui.components.svg.SVGCircle;
 import tui.ui.components.svg.SVGComponent;
+import tui.ui.components.svg.SVGIconSet;
 import tui.ui.components.svg.SVGPath;
 import tui.ui.components.svg.SVGRectangle;
 import tui.ui.components.svg.SVGText;
@@ -110,6 +111,7 @@ public class CodeParagraph extends Paragraph {
 		registerClassForColor(Form.class, FormInput.class, FormInputCheckbox.class, FormInputDay.class, FormInputDayHHmm.class,
 				FormInputEmail.class, FormInputFile.class, FormInputNumber.class, FormInputPassword.class, FormInputRadio.class,
 				FormInputSearch.class, FormInputString.class, ModalForm.class, Search.class);
+		registerClassForColor(SVGIconSet.class);
 		registerClassForColor(SVG.class, SVGCircle.class, SVGComponent.class, SVGPath.class, SVGRectangle.class, SVGText.class,
 				CoordinateTransformation.class, DataSerie.class, LineSerie.class, StepLineSerie.class, UIGraph.class, SVGMarker.class,
 				SVGPatternStripes.class);

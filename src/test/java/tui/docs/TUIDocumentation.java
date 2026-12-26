@@ -50,6 +50,7 @@ public class TUIDocumentation {
 
 		m_components.add(new TUIDocsNavLinks());
 		m_components.add(new TUIDocsNavButtons());
+		m_components.add(new TUIDocsDownloadButton());
 		m_components.add(new TUIDocsTables());
 		m_components.add(new TUIDocsTablePicker());
 		m_components.add(new TUIDocsSVGs());

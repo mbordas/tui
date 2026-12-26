@@ -1,4 +1,4 @@
-/* Copyright (c) 2025, Mathieu Bordas
+/* Copyright (c) 2026, Mathieu Bordas
 All rights reserved.
 
 Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
@@ -18,8 +18,9 @@ package tui.ui.components;
 import tui.html.HTMLNode;
 import tui.json.JsonMap;
 import tui.ui.components.svg.SVG;
-import tui.ui.components.svg.SVGLine;
+import tui.ui.components.svg.SVGIconSet;
 
+import java.awt.*;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -44,12 +45,8 @@ public class DownloadButton extends UIComponent {
 	}
 
 	public static SVG buildIcon() {
-		final SVG result = new SVG(16, 16);
-		result.add(new SVGLine(10, 5, 10, 15)).withStrokeWidth(1); // |
-		result.add(new SVGLine(10, 15, 5, 10)).withStrokeWidth(1); // \
-		result.add(new SVGLine(10, 15, 15, 10)).withStrokeWidth(1); // /
-		result.add(new SVGLine(5, 15, 15, 15)).withStrokeWidth(2); // _
-		return result;
+		// The color is needed because the icon is used as a CSS image, which can't inherit the color of the text.
+		return SVGIconSet.defaultSet().get("download", 16, Color.BLACK);
 	}
 
 	public DownloadButton setParameter(String name, String value) {
