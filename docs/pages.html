@@ -1415,6 +1415,11 @@ function downloadFromButton(buttonElement) {
 	const url = buttonElement.getAttribute('target');
 	const downloadName = buttonElement.getAttribute('downloadName');
 
+	if(buttonElement.querySelector('.fetch-error-message') == null) {
+		instrumentWithErrorMessage(buttonElement);
+	}
+	hideFetchErrorInElement(buttonElement); // Removing the error of the previous attempt
+
 	const data = {};
 	// Button parameters
 	buttonElement.querySelectorAll('input').forEach(function (input) {
@@ -1460,7 +1465,7 @@ function downloadFromButton(buttonElement) {
 			document.body.removeChild(volatileLink);
 		})
 		.catch(error => {
-			console.error(error);
+			showFetchErrorInElement(buttonElement, error);
 		});
 }
 

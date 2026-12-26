@@ -55,8 +55,7 @@ public class TUIDocsDownloadButton extends Page {
 		section.appendParagraph("With TUIBackend, put this code in a service registered with registerFileService:");
 		section.append(new CodeParagraph("""
 				backend.registerFileService("/report", (uri, request, response) -> { [...] });"""));
-		section.appendParagraph("If the backend answers with an error, nothing is downloaded and the error is only visible in the browser's"
-				+ " console.");
+		section.appendParagraph("If the download fails, the error is displayed in the button until the next attempt.");
 	}
 
 	private static void createStyleSection(Section chapter) {
