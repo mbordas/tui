@@ -65,6 +65,9 @@ public class SVG extends UIRefreshableComponent {
 	private final Collection<UIRefreshableComponent> m_connectedComponents = new ArrayList<>();
 
 	record ViewBox(long x, long y, long width, long height) {
+		String toAttributeValue() {
+			return String.format("%d %d %d %d", x, y, width, height);
+		}
 	}
 
 	public SVG(long width_px, long height_px) {
@@ -117,6 +120,10 @@ public class SVG extends UIRefreshableComponent {
 		return component;
 	}
 
+	/**
+	 * Defines the area, in the coordinates used by the components, that is scaled to fit the size of this SVG.
+	 * Without a view box, one unit is one pixel.
+	 */
 	public void setViewBox(long x, long y, long width, long height) {
 		m_viewBox = new ViewBox(x, y, width, height);
 	}
@@ -223,15 +230,15 @@ public class SVG extends UIRefreshableComponent {
 		if(m_refreshOnWidthResize) {
 			// When the refresh-on-width-resize is enabled, the size of the SVG has to be defined by its viewbox and not by
 			// direct width and height values.
-			if(m_viewBox != null) {
-				result.setAttribute("viewBox", String.format("%d %d %d %d", m_viewBox.x, m_viewBox.y, m_viewBox.width, m_viewBox.height));
-			} else {
-				result.setAttribute("viewBox", String.format("0 0 %d %d", m_width_px, m_height_px));
-			}
+			final ViewBox viewBox = m_viewBox != null ? m_viewBox : new ViewBox(0, 0, m_width_px, m_height_px);
+			result.setAttribute("viewBox", viewBox.toAttributeValue());
 			result.setAttribute("preserveAspectRatio", "none");
 		} else {
 			result.setAttribute("width", m_width_px);
 			result.setAttribute("height", m_height_px);
+			if(m_viewBox != null) {
+				result.setAttribute("viewBox", m_viewBox.toAttributeValue());
+			}
 		}
 
 		final JsonArray components = result.createArray(JSON_KEY_SUBCOMPONENTS);

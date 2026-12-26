@@ -19,6 +19,7 @@ import org.junit.Test;
 import org.openqa.selenium.By;
 import org.openqa.selenium.WebElement;
 import tui.html.HTMLNode;
+import tui.json.JsonMap;
 import tui.test.TestWithBackend;
 import tui.ui.components.Page;
 import tui.ui.components.RefreshButton;
@@ -31,6 +32,7 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 
 public class SVGTest extends TestWithBackend {
 
@@ -56,6 +58,38 @@ public class SVGTest extends TestWithBackend {
 				  <rect x="5" y="10" width="15" height="20" rx="0" ry="0" style="display:inline;stroke:#000000;stroke-width:1;stroke-opacity:1.00;fill:#000000;fill-opacity:1.00;"></rect>
 				</svg>
 				""", svg.toHTMLNode().toHTML());
+	}
+
+	@Test
+	public void viewBox() {
+		final SVG svg = new SVG(16, 16);
+		assertNull(svg.toJsonMap().getAttributes().get("viewBox"));
+
+		svg.setViewBox(0, 0, 24, 24);
+
+		final JsonMap json = svg.toJsonMap();
+		assertEquals("16", json.getAttribute("width"));
+		assertEquals("16", json.getAttribute("height"));
+		assertEquals("0 0 24 24", json.getAttribute("viewBox"));
+		assertNull(json.getAttributes().get("preserveAspectRatio"));
+		assertEquals("<svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\"></svg>",
+				svg.toHTMLNode().toHTML().replace("\n", ""));
+	}
+
+	@Test
+	public void viewBoxWithRefreshOnWidthResize() {
+		final SVG svg = new SVG(200, 100);
+		svg.setSource("/svg");
+		svg.refreshOnWidthResize(true);
+		assertEquals("0 0 200 100", svg.toJsonMap().getAttribute("viewBox"));
+
+		svg.setViewBox(1, 2, 30, 40);
+
+		final JsonMap json = svg.toJsonMap();
+		assertEquals("1 2 30 40", json.getAttribute("viewBox"));
+		assertEquals("none", json.getAttribute("preserveAspectRatio"));
+		assertNull(json.getAttributes().get("width"));
+		assertNull(json.getAttributes().get("height"));
 	}
 
 	@Test
