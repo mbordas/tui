@@ -1,4 +1,4 @@
-/* Copyright (c) 2024, Mathieu Bordas
+/* Copyright (c) 2026, Mathieu Bordas
 All rights reserved.
 
 Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
@@ -17,6 +17,7 @@ package tui.ui.components;
 
 import org.jetbrains.annotations.Nullable;
 import tui.html.HTMLConstants;
+import tui.html.HTMLEscaper;
 import tui.html.HTMLNode;
 import tui.json.JsonMap;
 import tui.ui.components.layout.Grid;
@@ -207,7 +208,11 @@ public class Page {
 		for(Map.Entry<String, String> entry : parameters.entrySet()) {
 			final String value = entry.getValue();
 			if(value != null) {
-				parameterAssignations.add(String.format("%s:'%s'", entry.getKey(), value));
+				final String key = entry.getKey();
+				final boolean isIdentifier = key.matches("[A-Za-z_][A-Za-z0-9_]*");
+				parameterAssignations.add(String.format("%s:'%s'",
+						isIdentifier ? key : "'" + HTMLEscaper.escapeJavascript(key) + "'",
+						HTMLEscaper.escapeJavascript(value)));
 			}
 		}
 		result.append(String.join(",", parameterAssignations));

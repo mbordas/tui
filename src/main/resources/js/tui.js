@@ -1,4 +1,4 @@
-/* Copyright (c) 2024, Mathieu Bordas
+/* Copyright (c) 2026, Mathieu Bordas
 All rights reserved.
 
 Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
@@ -291,7 +291,7 @@ function createComponent(json, idMap) {
 		result = document.createElement('form');
 		result.classList.add('tui-navbutton');
 		result.setAttribute('method', 'POST');
-		result.setAttribute('action', json['target']);
+		result.setAttribute('action', sanitizeURL(json['target']));
 		Object.entries(json['parameters']).forEach(([key, value]) => {
 			const input = document.createElement('input');
 			input.setAttribute('type', 'hidden');
@@ -334,7 +334,7 @@ function createComponent(json, idMap) {
 	} else if(type === 'navlink') {
 		result = document.createElement('a');
 		result.classList.add('tui-navlink');
-		result.setAttribute('href', json['target']);
+		result.setAttribute('href', sanitizeURL(json['target']));
 		result.textContent = json['label'];
 	} else if(type === 'image') {
 		result = document.createElement('img');
@@ -364,9 +364,9 @@ function createComponent(json, idMap) {
 			let onmouseover = '';
 			let onmouseout = '';
 			Object.entries(json['style:hover']).forEach(([key, value]) => {
-				onmouseover += "this.style.setProperty('" + key + "','" + value + "');";
+				onmouseover += "this.style.setProperty('" + key + "','" + escapeStyleForJavascript(value) + "');";
 				if(json['style'].hasOwnProperty(key)) {
-					onmouseout += "this.style.setProperty('" + key + "','" + json['style'][key] + "');";
+					onmouseout += "this.style.setProperty('" + key + "','" + escapeStyleForJavascript(json['style'][key]) + "');";
 				} else {
 					onmouseout += "this.style.removeProperty('" + key + "')";
 				}
@@ -560,6 +560,30 @@ function updateVerticalScroll(scrollElement, json, idMap) {
 		const childElement = createComponent(child, idMap);
 		scrollElement.appendChild(childElement);
 	}
+}
+
+// SECURITY
+
+/*
+    Returns the given url, or '#' when it would execute some code instead of opening a page. Same as HTMLEscaper.sanitizeURL in Java.
+ */
+function sanitizeURL(url) {
+	const normalized = String(url).replace(/[\x00-\x20]/g, '').toLowerCase();
+	const isCode = ['javascript:', 'vbscript:', 'data:'].some(scheme => normalized.startsWith(scheme));
+	return isCode ? '#' : url;
+}
+
+/*
+    Same as HTMLEscaper.escapeStyleForJavascript in Java.
+ */
+function escapeStyleForJavascript(styleValue) {
+	return String(styleValue)
+		.replaceAll("\\'", "'")
+		.replaceAll('\\', '\\\\')
+		.replaceAll("'", "\\'")
+		.replaceAll('"', '\\"')
+		.replaceAll('\n', '\\n')
+		.replaceAll('\r', '\\r');
 }
 
 // TABS
@@ -923,7 +947,7 @@ function createFormBase(json, idMap) {
 	let result = document.createElement('form');
 	result.setAttribute('id', json['tuid']);
 	instrumentWithErrorMessage(result);
-	result.setAttribute('action', json['target']);
+	result.setAttribute('action', sanitizeURL(json['target']));
 	result.setAttribute('method', 'post');
 	result.setAttribute('enctype', 'multipart/form-data');
 	if(json['opensPageSource'] != null) {
@@ -1201,7 +1225,7 @@ function onFormResponse(formElement, json) {
 			if(formUpdate[JSON_KEY_TYPE] !== 'form') {
 				console.error('Unexpected type: ' + formUpdate[JSON_KEY_TYPE]);
 			} else {
-				formElement.setAttribute('action', formUpdate['target']); // Updating target
+				formElement.setAttribute('action', sanitizeURL(formUpdate['target'])); // Updating target
 				formElement.querySelector("button[type='submit']").textContent = formUpdate['submitLabel']; // Updating submit label
 
 				const fieldset = formElement.querySelector('fieldset');
@@ -1222,7 +1246,7 @@ function onFormResponse(formElement, json) {
 		} else if(formElement.getAttribute('tui-opens-page') != null) {
 			const openForm = document.createElement('form');
 			openForm.setAttribute('method', 'POST');
-			openForm.setAttribute('action', formElement.getAttribute('tui-opens-page'));
+			openForm.setAttribute('action', sanitizeURL(formElement.getAttribute('tui-opens-page')));
 			openForm.setAttribute('target', '_self');
 			for(let key in SESSION_PARAMS) {
 				const parameterInput = document.createElement('input');

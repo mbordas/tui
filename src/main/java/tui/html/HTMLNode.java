@@ -1,4 +1,4 @@
-/* Copyright (c) 2024, Mathieu Bordas
+/* Copyright (c) 2026, Mathieu Bordas
 All rights reserved.
 
 Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
@@ -30,6 +30,9 @@ public class HTMLNode {
 	// https://developer.mozilla.org/en-US/docs/Glossary/Void_element
 	public static final List<String> VOID_TAGS = List.of("area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta",
 			"param", "source", "track", "wbr");
+
+	/** The browsers don't decode the escaped characters inside these elements. Their content must never come from a user. */
+	private static final List<String> RAW_TEXT_TAGS = List.of("script", "style");
 
 	private boolean m_isRoot = false;
 	private String m_tagName;
@@ -183,19 +186,16 @@ public class HTMLNode {
 		for(Map.Entry<String, String> attribute : m_attributes.entrySet()) {
 			result.append(" ").append(attribute.getKey());
 			if(attribute.getValue() != null) {
-				final String value = attribute.getValue();
-				if(m_decorateAttributesWithSimpleQuotes) {
-					result.append("='").append(value).append("'");
-				} else {
-					result.append("=\"").append(value).append("\"");
-				}
+				final String value = isLink(attribute.getKey()) ? HTMLEscaper.sanitizeURL(attribute.getValue()) : attribute.getValue();
+				final char quote = m_decorateAttributesWithSimpleQuotes ? '\'' : '"';
+				result.append("=").append(quote).append(HTMLEscaper.escapeAttribute(value, quote)).append(quote);
 			}
 		}
 
 		if(!m_styleProperties.isEmpty()) {
 			result.append(" style")
 					.append("=\"")
-					.append(StyleSet.computeStyleAttribute(m_styleProperties))
+					.append(HTMLEscaper.escapeAttribute(StyleSet.computeStyleAttribute(m_styleProperties), '"'))
 					.append("\"");
 		}
 		if(!m_stylePropertiesHover.isEmpty()) {
@@ -206,14 +206,14 @@ public class HTMLNode {
 				onmouseover.append("this.style.setProperty('")
 						.append(key)
 						.append("','")
-						.append(hoverProperty.getValue())
+						.append(HTMLEscaper.escapeStyleForJavascript(hoverProperty.getValue()))
 						.append("');");
 
 				if(m_styleProperties.containsKey(key)) {
 					onmouseout.append("this.style.setProperty('")
 							.append(key)
 							.append("','")
-							.append(m_styleProperties.get(key))
+							.append(HTMLEscaper.escapeStyleForJavascript(m_styleProperties.get(key)))
 							.append("');");
 				} else {
 					onmouseout.append("this.style.removeProperty('")
@@ -221,8 +221,8 @@ public class HTMLNode {
 							.append("');");
 				}
 			}
-			result.append(" onmouseover=\"").append(onmouseover)
-					.append("\" onmouseout=\"").append(onmouseout)
+			result.append(" onmouseover=\"").append(HTMLEscaper.escapeAttribute(onmouseover.toString(), '"'))
+					.append("\" onmouseout=\"").append(HTMLEscaper.escapeAttribute(onmouseout.toString(), '"'))
 					.append("\"");
 		}
 
@@ -249,7 +249,7 @@ public class HTMLNode {
 			result.append(">"); // ending node's opening tag
 
 			if(!m_text.isEmpty()) {
-				final String text = m_text.toString();
+				final String text = RAW_TEXT_TAGS.contains(m_tagName) ? m_text.toString() : HTMLEscaper.escapeText(m_text.toString());
 				if(m_decorateNewLineWithBR) {
 					result.append(text.replaceAll("\\n", "<br/>"));
 				} else {
@@ -270,6 +270,15 @@ public class HTMLNode {
 			endOfTag(result);
 		}
 		return result.toString();
+	}
+
+	/**
+	 * @return true when the browser opens the value of the attribute as a page, so it could execute some code.
+	 */
+	private boolean isLink(String attributeName) {
+		return ("a".equals(m_tagName) && "href".equals(attributeName))
+				|| "action".equals(attributeName)
+				|| "formaction".equals(attributeName);
 	}
 
 	private StringBuilder prettyPrintTab(StringBuilder builder) {
