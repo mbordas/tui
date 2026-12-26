@@ -15,9 +15,13 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 package tui.http;
 
+import org.eclipse.jetty.http.HttpStatus;
+import org.eclipse.jetty.server.Connector;
+import org.eclipse.jetty.server.HttpConnectionFactory;
 import org.eclipse.jetty.server.Request;
 import org.eclipse.jetty.server.Server;
 import org.eclipse.jetty.server.handler.AbstractHandler;
+import org.eclipse.jetty.server.handler.ErrorHandler;
 import org.jetbrains.annotations.NotNull;
 import tui.html.HTMLConstants;
 import tui.json.JsonObject;
@@ -31,7 +35,6 @@ import javax.servlet.http.HttpServletResponse;
 import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -111,6 +114,7 @@ public class TUIBackend implements AutoCloseable {
 
 	public void start() throws Exception {
 		m_server = new Server(m_httpPort);
+		hideTechnicalDetails(m_server);
 		m_server.setHandler(new AbstractHandler() {
 			@Override
 			public void handle(String s, Request request, HttpServletRequest httpServletRequest, HttpServletResponse response)
@@ -137,7 +141,8 @@ public class TUIBackend implements AutoCloseable {
 						final String format = httpServletRequest.getParameter("format");
 						final Page page = pageService.handle(uri, request);
 						if(page == null) {
-							throw new FileNotFoundException("No page found at: " + uri);
+							respondNotFound(request, response);
+							return;
 						}
 						if("json".equals(format)) {
 							final String json = page.toJsonMap().toJson();
@@ -186,8 +191,16 @@ public class TUIBackend implements AutoCloseable {
 				} else if("/favicon.ico".equals(uri)) {
 					respondWithBinaryResource(request, response, "favicon.ico", HTMLConstants.FAVICON_CONTENT_TYPE);
 				} else {
-					throw new FileNotFoundException("No page found at: " + uri);
+					respondNotFound(request, response);
 				}
+			}
+
+			private void respondNotFound(Request request, HttpServletResponse response) throws IOException {
+				LOG.log(Level.WARNING, String.format("No page found at: %s", request.getRequestURI()));
+				response.setStatus(HttpServletResponse.SC_NOT_FOUND);
+				writeSimpleErrorPage(response, "Page not found");
+				request.setHandled(true);
+				m_erroneousResponses++;
 			}
 
 			private void respondWithTextResource(Request request, HttpServletResponse response, String resourcePath, String contentType) {
@@ -232,6 +245,34 @@ public class TUIBackend implements AutoCloseable {
 		LOG.info("Starting WebServer @port " + m_httpPort);
 		m_server.start();
 		LOG.log(Level.INFO, String.format("Web server listening on :%d", m_httpPort));
+	}
+
+	/**
+	 * By default, Jetty sends its version in the headers, and the stack trace in its error pages.
+	 */
+	private static void hideTechnicalDetails(Server server) {
+		for(Connector connector : server.getConnectors()) {
+			final HttpConnectionFactory connectionFactory = connector.getConnectionFactory(HttpConnectionFactory.class);
+			if(connectionFactory != null) {
+				connectionFactory.getHttpConfiguration().setSendServerVersion(false);
+			}
+		}
+		server.setErrorHandler(new ErrorHandler() {
+			@Override
+			protected void generateAcceptableResponse(Request baseRequest, HttpServletRequest request, HttpServletResponse response,
+					int code, String message) throws IOException {
+				writeSimpleErrorPage(response, HttpStatus.getMessage(code));
+				baseRequest.setHandled(true);
+			}
+		});
+	}
+
+	/**
+	 * @param message Written as is in the page: it must not contain any data coming from the request.
+	 */
+	private static void writeSimpleErrorPage(HttpServletResponse response, String message) throws IOException {
+		response.setContentType(HTMLConstants.HTML_CONTENT_TYPE);
+		response.getWriter().write(String.format("<!DOCTYPE html><html><head><title>%1$s</title></head><body><h1>%1$s</h1></body></html>", message));
 	}
 
 	public void stop() throws Exception {
