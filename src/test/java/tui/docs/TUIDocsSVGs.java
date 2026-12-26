@@ -1,4 +1,4 @@
-/* Copyright (c) 2025, Mathieu Bordas
+/* Copyright (c) 2026, Mathieu Bordas
 All rights reserved.
 
 Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
@@ -16,9 +16,12 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 package tui.docs;
 
 import tui.ui.components.Page;
+import tui.ui.components.Paragraph;
 import tui.ui.components.Section;
+import tui.ui.components.layout.Panel;
 import tui.ui.components.svg.SVG;
 import tui.ui.components.svg.SVGCircle;
+import tui.ui.components.svg.SVGIconSet;
 import tui.ui.components.svg.SVGRectangle;
 import tui.ui.components.svg.defs.SVGPatternStripes;
 
@@ -93,6 +96,35 @@ public class TUIDocsSVGs extends Page {
 			sectionClicks.append(new CodeParagraph("zoneId=1"));
 
 			sectionClicks.appendParagraph("The clickable zones are not drawn, but the cursor changes when the mouse is hovering a zone.");
+		}
+
+		final Section sectionIcons = chapter.createSubSection("Icons");
+		sectionIcons.appendParagraph("TUI provides a set of icons. Each icon is selected by its name and is a regular SVG."
+				+ " By default it is drawn with the color of the surrounding text.");
+		sectionIcons.append(new CodeParagraph("""
+				SVGIconSet icons = SVGIconSet.defaultSet();
+				page.append(icons.get("home"));
+				page.append(icons.get("trash", 16, Color.RED));
+				button.customStyle().setIcon(icons.get("save", 16, Color.BLACK));"""));
+		sectionIcons.appendParagraph("You can also use your own icons, from an SVG sprite. The name of an icon is the 'id' of its"
+				+ " 'symbol' element.");
+		sectionIcons.append(new CodeParagraph("""
+				SVGIconSet.fromResource("path/in/classpath/sprite.svg");
+				SVGIconSet.fromFile(Path.of("sprite.svg"));"""));
+
+		sectionIcons.appendParagraph("Icons provided with TUI:");
+		final SVGIconSet icons = SVGIconSet.defaultSet();
+		final int iconsPerRow = 7;
+		int index = 0;
+		Panel row = null;
+		for(String name : icons.getNames()) {
+			if(index++ % iconsPerRow == 0) {
+				row = sectionIcons.append(new Panel());
+			}
+			final Panel entry = row.append(new Panel(Panel.Align.CENTER));
+			entry.customStyle().setDisplayInlineBlock().setWidth_px(120);
+			entry.append(icons.get(name));
+			entry.append(new Paragraph(name));
 		}
 	}
 
