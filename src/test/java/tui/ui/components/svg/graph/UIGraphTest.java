@@ -44,7 +44,7 @@ public class UIGraphTest {
 		final Page page = new Page("Graph", "/index");
 
 		page.append(graph.toSVG(600, 400));
-		final TUIBackend backend = new TUIBackend(8080);
+		final TUIBackend backend = new TUIBackend(TUIBackend.findAvailablePort());
 		backend.registerPage(page);
 		backend.start();
 		final Browser browser = new Browser(backend.getPort());

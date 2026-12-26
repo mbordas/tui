@@ -100,7 +100,7 @@ public class LayoutStyleSetTest {
 
 		appendTextWithHoverStyle.accept(pageWithUpdatablePanel.panel());
 
-		try(final TUIBackend backend = new TUIBackend(8080)) {
+		try(final TUIBackend backend = new TUIBackend(TUIBackend.findAvailablePort())) {
 			backend.registerPage(pageWithUpdatablePanel.page());
 			backend.registerWebService(pageWithUpdatablePanel.panel().getSource(), (uri, request, response) -> {
 				final tui.ui.components.layout.Panel result = new Panel();

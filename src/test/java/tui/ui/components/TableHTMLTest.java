@@ -28,7 +28,7 @@ import java.util.Map;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
-public class TableTestHTML {
+public class TableHTMLTest {
 
 	@Test
 	public void hiddenHead() {

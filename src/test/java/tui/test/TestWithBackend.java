@@ -24,7 +24,6 @@ import tui.ui.components.UIRefreshableComponent;
 
 import java.io.Closeable;
 import java.io.IOException;
-import java.net.ServerSocket;
 
 public class TestWithBackend {
 
@@ -55,11 +54,7 @@ public class TestWithBackend {
 
 	private void constructBackendWhenNeeded() {
 		if(m_backend == null) {
-			try {
-				m_backend = new TUIBackend(getRandomAvailablePort());
-			} catch(IOException e) {
-				throw new RuntimeException(e);
-			}
+			m_backend = new TUIBackend(TUIBackend.findAvailablePort());
 		}
 	}
 
@@ -114,12 +109,6 @@ public class TestWithBackend {
 			Thread.sleep((long) (delay_s * 1000.0));
 		} catch(InterruptedException e) {
 			throw new RuntimeException(e);
-		}
-	}
-
-	protected static int getRandomAvailablePort() throws IOException {
-		try(ServerSocket socket = new ServerSocket(0, 50, null)) {
-			return socket.getLocalPort();
 		}
 	}
 }

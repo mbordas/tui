@@ -39,7 +39,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
-public class OverviewExample {
+public class OverviewExampleTest {
 
 	private static Page createPage() {
 		Page page = new Page("Items", "/items");
@@ -83,12 +83,12 @@ public class OverviewExample {
 		final Page page = createPage();
 		final List<Item> allItems = createBunchOfItems();
 
-		try(final TUIBackend backend = new TUIBackend(8000)) {
+		try(final TUIBackend backend = new TUIBackend(TUIBackend.findAvailablePort())) {
 			backend.registerPage(page);
 			backend.start();
 			addWebServiceToBackend(backend, allItems);
 
-			final TClient client = new TClient(8000);
+			final TClient client = new TClient(backend.getPort());
 			client.open(page.getSource());
 			final TSearch search = client.getSearch("Search of items");
 

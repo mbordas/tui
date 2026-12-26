@@ -30,7 +30,7 @@ public class SpecialCharactersTest {
 
 	@Test
 	public void test() throws Exception {
-		try(final TUIBackend backend = new TUIBackend(8080)) {
+		try(final TUIBackend backend = new TUIBackend(TUIBackend.findAvailablePort())) {
 
 			final Page page = new Page("title", "/index");
 			page.setFetchType(Page.FetchType.FORM_DATA);

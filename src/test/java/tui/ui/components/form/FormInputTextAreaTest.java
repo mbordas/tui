@@ -37,7 +37,7 @@ public class FormInputTextAreaTest {
 		final String expectedValue = "Value\nto\nsubmit";
 		final AtomicReference<String> submittedValue = new AtomicReference<>();
 
-		try(final TUIBackend backend = new TUIBackend(8080)) {
+		try(final TUIBackend backend = new TUIBackend(TUIBackend.findAvailablePort())) {
 			backend.start();
 			backend.registerPage(page);
 			backend.registerWebService(form.getTarget(), (uri, request, response) -> {

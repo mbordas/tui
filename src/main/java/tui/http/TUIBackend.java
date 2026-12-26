@@ -35,9 +35,12 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.ServerSocket;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.IntSupplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -47,6 +50,11 @@ public class TUIBackend implements AutoCloseable {
 
 	public static final String PATH_TO_CSS = "/css/tui.css";
 	public static final String PATH_TO_SCRIPT = "/js/tui.js";
+
+	// The range avoids ports that need root privileges and those that Linux uses for outgoing connections (from 32768 by default).
+	static final int MIN_RANDOM_PORT = 20_000;
+	static final int MAX_RANDOM_PORT = 32_000;
+	static final int MAX_PORT_ATTEMPTS = 50;
 
 	private Server m_server;
 	private Style m_style = new Style();
@@ -64,6 +72,28 @@ public class TUIBackend implements AutoCloseable {
 
 	public TUIBackend(int port) {
 		m_httpPort = port;
+	}
+
+	/**
+	 * Picks a random port and checks that it is available. When it is not, another one is tried, up to {@link #MAX_PORT_ATTEMPTS} times.
+	 *
+	 * @throws NoAvailablePortException When no available port has been found.
+	 */
+	public static int findAvailablePort() {
+		return findAvailablePort(() -> ThreadLocalRandom.current().nextInt(MIN_RANDOM_PORT, MAX_RANDOM_PORT + 1), MAX_PORT_ATTEMPTS);
+	}
+
+	static int findAvailablePort(IntSupplier candidates, int maxAttempts) {
+		IOException lastError = null;
+		for(int attempt = 0; attempt < maxAttempts; attempt++) {
+			final int port = candidates.getAsInt();
+			try(ServerSocket ignored = new ServerSocket(port)) {
+				return port;
+			} catch(IOException e) {
+				lastError = e;
+			}
+		}
+		throw new NoAvailablePortException(maxAttempts, lastError);
 	}
 
 	public int getPort() {
@@ -281,5 +311,11 @@ public class TUIBackend implements AutoCloseable {
 	@Override
 	public void close() throws Exception {
 		stop();
+	}
+
+	public static class NoAvailablePortException extends RuntimeException {
+		NoAvailablePortException(int attempts, IOException lastError) {
+			super(String.format("Unable to find an available port for the backend after %d attempts.", attempts), lastError);
+		}
 	}
 }

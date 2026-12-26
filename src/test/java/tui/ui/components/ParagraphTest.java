@@ -100,7 +100,7 @@ public class ParagraphTest {
 
 		page.append(panel);
 
-		final TUIBackend backend = new TUIBackend(8080);
+		final TUIBackend backend = new TUIBackend(TUIBackend.findAvailablePort());
 		backend.registerPage(page);
 		backend.registerWebService(paragraph.getSource(), (uri, request, response) -> {
 			final Color backgroundColor = new Color((int) (Math.random() * 250), (int) (Math.random() * 250), (int) (Math.random() * 250));

@@ -134,7 +134,7 @@ public class TableTest extends TestWithBackend {
 
 		page.append(table);
 
-		try(final TUIBackend backend = new TUIBackend(8080);
+		try(final TUIBackend backend = new TUIBackend(TUIBackend.findAvailablePort());
 				final Browser browser = new Browser(backend.getPort())) {
 			backend.registerPage(page);
 			backend.registerWebService(table.getSource(), buildWebServiceTableLoad(table.clone()));

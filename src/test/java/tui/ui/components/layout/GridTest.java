@@ -15,6 +15,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 package tui.ui.components.layout;
 
+import org.junit.AfterClass;
 import org.junit.Test;
 import tui.http.TUIBackend;
 import tui.json.JsonMap;
@@ -28,6 +29,11 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 public class GridTest extends TestWithBackend {
+
+	@AfterClass
+	public static void afterClass() {
+		JsonObject.PRETTY_PRINT = false;
+	}
 
 	@Test
 	public void toJson() {
@@ -74,7 +80,7 @@ public class GridTest extends TestWithBackend {
 		grid.set(4, 0, new Paragraph(Layouts.Align.RIGHT).appendNormal("4,0"));
 		page.append(grid);
 
-		final TUIBackend backend = new TUIBackend(8080);
+		final TUIBackend backend = new TUIBackend(TUIBackend.findAvailablePort());
 		backend.registerPage(page);
 		backend.start();
 

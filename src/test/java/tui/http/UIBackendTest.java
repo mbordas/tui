@@ -21,6 +21,16 @@ import tui.html.HTMLNode;
 import tui.ui.components.Page;
 import tui.ui.components.Section;
 
+import java.io.IOException;
+import java.net.ServerSocket;
+import java.util.Iterator;
+import java.util.List;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
+
 public class UIBackendTest {
 
 	@Ignore
@@ -31,12 +41,43 @@ public class UIBackendTest {
 		final Section subSection = page.appendSection("Title 1").createSubSection("Title 2");
 		subSection.appendParagraph("Lorem ipsum");
 
-		final TUIBackend backend = new TUIBackend(8080);
+		final TUIBackend backend = new TUIBackend(TUIBackend.findAvailablePort());
 		backend.registerPage(page);
 
 		backend.start();
 
 		Thread.sleep(60_000);
+	}
+
+	@Test
+	public void portIsInRangeAndAvailable() throws IOException {
+		final int port = TUIBackend.findAvailablePort();
+
+		assertTrue(port >= TUIBackend.MIN_RANDOM_PORT && port <= TUIBackend.MAX_RANDOM_PORT);
+		try(ServerSocket socket = new ServerSocket(port)) {
+			assertEquals(port, socket.getLocalPort());
+		}
+	}
+
+	@Test
+	public void anotherPortIsTriedWhenTheFirstOneIsBusy() throws IOException {
+		final int availablePort = TUIBackend.findAvailablePort();
+		try(ServerSocket busy = new ServerSocket(0)) {
+			final Iterator<Integer> candidates = List.of(busy.getLocalPort(), availablePort).iterator();
+
+			assertEquals(availablePort, TUIBackend.findAvailablePort(candidates::next, 2));
+		}
+	}
+
+	@Test
+	public void explicitExceptionWhenNoPortIsAvailable() throws IOException {
+		try(ServerSocket busy = new ServerSocket(0)) {
+			final TUIBackend.NoAvailablePortException exception = assertThrows(TUIBackend.NoAvailablePortException.class,
+					() -> TUIBackend.findAvailablePort(busy::getLocalPort, 3));
+
+			assertEquals("Unable to find an available port for the backend after 3 attempts.", exception.getMessage());
+			assertNotNull(exception.getCause());
+		}
 	}
 
 }

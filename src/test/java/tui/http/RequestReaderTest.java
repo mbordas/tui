@@ -56,7 +56,7 @@ public class RequestReaderTest {
 	 */
 	@Test
 	public void fetchTypeFormData() throws Exception {
-		try(TUIBackend backend = new TUIBackend(8080)) {
+		try(TUIBackend backend = new TUIBackend(TUIBackend.findAvailablePort())) {
 
 			// Arrange
 			final Page page = createPageWithRefreshableParagraph("/paragraph");

@@ -57,7 +57,7 @@ public class TClientTest {
 		// Building backend
 
 		{
-			m_backend = new TUIBackend(90);
+			m_backend = new TUIBackend(TUIBackend.findAvailablePort());
 			final Table dataTable = new Table("My table", List.of(columnName));
 			dataTable.append(Map.of(columnName, new Paragraph.Text("John Doe")));
 			m_backend.registerWebService(endPointGetTable, (uri, request, response) -> dataTable.toJsonMap());

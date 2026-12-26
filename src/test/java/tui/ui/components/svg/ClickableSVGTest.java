@@ -30,7 +30,7 @@ import java.util.Map;
 
 import static org.junit.Assert.assertEquals;
 
-public class ClickableSVG {
+public class ClickableSVGTest {
 
 	/**
 	 * Here we check with a browser that the SVG can be clicked on a area and trigger a {@link tui.ui.components.UIComponent} refresh
@@ -59,7 +59,7 @@ public class ClickableSVG {
 
 		page.append(svg);
 
-		try(final TUIBackend backend = new TUIBackend(8080)) {
+		try(final TUIBackend backend = new TUIBackend(TUIBackend.findAvailablePort())) {
 			backend.registerPage(page);
 			backend.registerWebService(panel.getSource(), (uri, request, response) -> {
 				final Panel result = new Panel();

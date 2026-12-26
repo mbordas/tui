@@ -114,7 +114,7 @@ public class TUIDocsFirstSteps extends Page {
 						return filteredTable.toJsonMap();
 					});"""));
 		makingItInteractive.appendParagraph("Our page is ready to run. Launch the main of the class ")
-				.appendBold(OverviewExample.class.getSimpleName())
+				.appendBold(OverviewExampleTest.class.getSimpleName())
 				.appendNormal(" and try it by yourself.");
 
 		final Section automatedTesting = chapter.createSubSection("Automated testing");
@@ -165,7 +165,7 @@ public class TUIDocsFirstSteps extends Page {
 					assertTrue(name.contains("al"));
 				}"""));
 		automatedTesting.appendParagraph("You can find a running version of that code in the test class ")
-				.appendBold(OverviewExample.class.getSimpleName())
+				.appendBold(OverviewExampleTest.class.getSimpleName())
 				.appendNormal(".");
 
 	}

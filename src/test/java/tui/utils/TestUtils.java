@@ -73,7 +73,7 @@ public class TestUtils {
 	}
 
 	public static void quickShow(UIComponent component, Style style) throws Exception {
-		final TUIBackend backend = new TUIBackend(8000);
+		final TUIBackend backend = new TUIBackend(TUIBackend.findAvailablePort());
 		if(style != null) {
 			backend.setStyle(style);
 		}
@@ -132,7 +132,7 @@ public class TestUtils {
 		final UpdatablePage updatablePage = createPageWithUpdatablePanel();
 		updatablePage.panel().append(component);
 
-		try(final TUIBackend backend = new TUIBackend(8080)) {
+		try(final TUIBackend backend = new TUIBackend(TUIBackend.findAvailablePort())) {
 			backend.registerPage(updatablePage.page());
 			backend.start();
 
@@ -157,7 +157,7 @@ public class TestUtils {
 
 		final UpdatablePage updatablePage = createPageWithUpdatablePanel();
 		updatablePage.panel().append(componentToTest.get());
-		final int port = 8080;
+		final int port = TUIBackend.findAvailablePort();
 		try(final TUIBackend backend = new TUIBackend(port)) {
 			backend.registerPage(updatablePage.page());
 			backend.registerWebService(updatablePage.panel().getSource(), (uri, request, response) -> {

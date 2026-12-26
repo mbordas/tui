@@ -29,7 +29,7 @@ public class BrowserTest {
 
 	@Test
 	public void getScriptErrors() throws Exception {
-		final int port = 8080;
+		final int port = TUIBackend.findAvailablePort();
 		try(final TUIBackend backend = new TUIBackend(port);
 				final Browser browser = new Browser(port)) {
 

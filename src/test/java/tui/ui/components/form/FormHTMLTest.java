@@ -25,7 +25,7 @@ import java.time.Month;
 
 import static org.junit.Assert.assertEquals;
 
-public class FormTestHTML {
+public class FormHTMLTest {
 
 	@Test
 	public void initialValue() {

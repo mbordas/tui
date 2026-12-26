@@ -119,7 +119,7 @@ public class FormInputSelectTest extends TestWithBackend {
 		page.append(new RefreshButton("Refresh"))
 				.connectListener(panel);
 
-		try(final TUIBackend backend = new TUIBackend(8080)) {
+		try(final TUIBackend backend = new TUIBackend(TUIBackend.findAvailablePort())) {
 			backend.start();
 			backend.registerPage(page);
 			backend.registerWebService(panel.getSource(), (uri, request, response) -> panel.toJsonMap());
