@@ -1,4 +1,4 @@
-/* Copyright (c) 2024, Mathieu Bordas
+/* Copyright (c) 2026, Mathieu Bordas
 All rights reserved.
 
 Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
@@ -270,35 +270,35 @@ public class TUIBackend implements AutoCloseable {
 	public void registerResourceService(String path, byte[] content, String contentType) {
 		m_fileServices.put(path, (uri, request, response) -> {
 			try(InputStream input = new ByteArrayInputStream(content)) {
-				try(OutputStream out = response.getOutputStream()) {
-					input.transferTo(out);
-				}
+				respondWithContent(response, input, contentType);
 			}
-			response.setContentType(contentType);
 		});
 	}
 
 	public void registerFileService(String path, File file, String contentType) {
 		m_fileServices.put(path, (uri, request, response) -> {
 			try(InputStream input = new FileInputStream(file)) {
-				try(OutputStream out = response.getOutputStream()) {
-					input.transferTo(out);
-				}
+				respondWithContent(response, input, contentType);
 			}
-			response.setContentType(contentType);
 		});
 	}
 
 	public void registerResourceFileService(String path, String resourcePath, String contentType) {
 		m_fileServices.put(path, (uri, request, response) -> {
 			try(InputStream input = ClassLoader.getSystemClassLoader().getResourceAsStream(resourcePath)) {
-				try(OutputStream out = response.getOutputStream()) {
-					assert input != null;
-					input.transferTo(out);
-				}
+				assert input != null;
+				respondWithContent(response, input, contentType);
 			}
-			response.setContentType(contentType);
 		});
+	}
+
+	private static void respondWithContent(HttpServletResponse response, InputStream content, String contentType) throws IOException {
+		// The headers have to be set first: they are ignored once the content has been sent.
+		response.setContentType(contentType);
+		response.setHeader("X-Content-Type-Options", "nosniff"); // The browser must not guess another type from the content
+		try(OutputStream out = response.getOutputStream()) {
+			content.transferTo(out);
+		}
 	}
 
 	public void registerPage(Page page) {
