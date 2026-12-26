@@ -62,6 +62,7 @@ public class TUIBackend implements AutoCloseable {
 	private Server m_server;
 	private Style m_style = new Style();
 	private int m_httpPort;
+	private volatile int m_maxRequestSize_bytes = RequestReader.DEFAULT_MAX_REQUEST_SIZE_BYTES;
 
 	private final Map<String, TUIWebService> m_webServices = new HashMap<>();
 	private final Map<String, TUIPageService> m_pageServices = new HashMap<>();
@@ -121,6 +122,9 @@ public class TUIBackend implements AutoCloseable {
 					throws IOException {
 				final String uri = request.getRequestURI();
 				LOG.log(Level.INFO, String.format("URI: %s", uri));
+				// Gives the backend's configuration to the RequestReader, which only knows the request. This attribute stays in the server's
+				// memory: it is not part of the HTTP request, so the client can neither see it nor change it.
+				request.setAttribute(RequestReader.ATTRIBUTE_MAX_REQUEST_SIZE, m_maxRequestSize_bytes);
 
 				if(m_fileServices.containsKey(uri)) {
 					try {
@@ -130,10 +134,7 @@ public class TUIBackend implements AutoCloseable {
 						request.setHandled(true);
 						m_successfulResponses++;
 					} catch(Throwable t) {
-						LOG.log(Level.SEVERE, t.getMessage(), t);
-						response.setStatus(500);
-						request.setHandled(true);
-						m_erroneousResponses++;
+						respondServiceError(request, response, t);
 					}
 				} else if(m_pageServices.containsKey(uri)) {
 					final TUIPageService pageService = m_pageServices.get(uri);
@@ -159,10 +160,7 @@ public class TUIBackend implements AutoCloseable {
 						request.setHandled(true);
 						m_successfulResponses++;
 					} catch(Throwable t) {
-						LOG.log(Level.SEVERE, t.getMessage(), t);
-						response.setStatus(500);
-						request.setHandled(true);
-						m_erroneousResponses++;
+						respondServiceError(request, response, t);
 					}
 				} else if(m_webServices.containsKey(uri)) {
 					final TUIWebService webService = m_webServices.get(uri);
@@ -175,10 +173,7 @@ public class TUIBackend implements AutoCloseable {
 						request.setHandled(true);
 						m_successfulResponses++;
 					} catch(Throwable t) {
-						LOG.log(Level.SEVERE, t.getMessage(), t);
-						response.setStatus(500);
-						request.setHandled(true);
-						m_erroneousResponses++;
+						respondServiceError(request, response, t);
 					}
 				} else if(PATH_TO_SCRIPT.equals(uri)) {
 					respondWithTextResource(request, response, "js/tui.js", HTMLConstants.JAVASCRIPT_CONTENT_TYPE);
@@ -193,6 +188,17 @@ public class TUIBackend implements AutoCloseable {
 				} else {
 					respondNotFound(request, response);
 				}
+			}
+
+			private void respondServiceError(Request request, HttpServletResponse response, Throwable t) {
+				if(t instanceof RequestTooLargeException) {
+					response.setStatus(HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE); // Already logged by the RequestReader
+				} else {
+					LOG.log(Level.SEVERE, t.getMessage(), t);
+					response.setStatus(500);
+				}
+				request.setHandled(true);
+				m_erroneousResponses++;
 			}
 
 			private void respondNotFound(Request request, HttpServletResponse response) throws IOException {
@@ -298,6 +304,18 @@ public class TUIBackend implements AutoCloseable {
 
 	public void registerPageService(@NotNull String path, TUIPageService service) {
 		m_pageServices.put(path, service);
+	}
+
+	/**
+	 * Limits the size of the JSON content that a {@link RequestReader} accepts to load in memory. Beyond, the request is rejected with the
+	 * HTTP status 413. Default is {@link RequestReader#DEFAULT_MAX_REQUEST_SIZE_BYTES}.
+	 * This limit doesn't apply to the multipart requests (forms and uploaded files).
+	 */
+	public void setMaxRequestSize_bytes(int maxSize_bytes) {
+		if(maxSize_bytes <= 0) {
+			throw new IllegalArgumentException("The maximum size of a request must be positive: " + maxSize_bytes);
+		}
+		m_maxRequestSize_bytes = maxSize_bytes;
 	}
 
 	public void setStyle(Style style) {

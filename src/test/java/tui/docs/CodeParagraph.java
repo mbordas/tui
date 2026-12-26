@@ -1,4 +1,4 @@
-/* Copyright (c) 2025, Mathieu Bordas
+/* Copyright (c) 2026, Mathieu Bordas
 All rights reserved.
 
 Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
@@ -16,6 +16,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 package tui.docs;
 
 import tui.html.HTMLNode;
+import tui.http.RequestReader;
+import tui.http.RequestTooLargeException;
 import tui.http.TUIBackend;
 import tui.test.TClient;
 import tui.test.components.TSearch;
@@ -115,7 +117,7 @@ public class CodeParagraph extends Paragraph {
 		registerClassForColor(TestUtils.class, TClient.class, TTable.class, TSearch.class);
 		registerClassForColor(UIConfigurationException.class);
 
-		registerClassForColor(TUIBackend.class);
+		registerClassForColor(TUIBackend.class, RequestReader.class, RequestTooLargeException.class);
 	}
 
 	private void registerClassForColor(Class<?>... clazz) {

@@ -1,4 +1,4 @@
-/* Copyright (c) 2024, Mathieu Bordas
+/* Copyright (c) 2026, Mathieu Bordas
 All rights reserved.
 
 Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
@@ -43,6 +43,16 @@ public class RequestReader {
 	public static final String FORM_ENCTYPE = "multipart/form-data";
 	public static final String FORMAT_DAY = "yyyy-MM-dd";
 
+	public static final int DEFAULT_MAX_REQUEST_SIZE_BYTES = 1024 * 1024;
+
+	/**
+	 * Name of the attribute that a backend can set on the {@link HttpServletRequest}, before creating the {@link RequestReader}, in order to
+	 * change the maximum size of the JSON content. Default is {@link #DEFAULT_MAX_REQUEST_SIZE_BYTES}.
+	 * This is a server-side attribute, neither an HTTP header nor a parameter: the client can't change it.
+	 * With a {@link TUIBackend}, use {@link TUIBackend#setMaxRequestSize_bytes(int)} instead.
+	 */
+	public static final String ATTRIBUTE_MAX_REQUEST_SIZE = "tui.maxRequestSize_bytes";
+
 	private record FileInput(String name, InputStream inputStream) {
 	}
 
@@ -74,6 +84,8 @@ public class RequestReader {
 				}
 				m_parameters.putAll(getPostContentAsMap(request));
 			}
+		} catch(RequestTooLargeException e) {
+			throw e;
 		} catch(Exception e) {
 			throw new RuntimeException(e);
 		}
@@ -216,8 +228,27 @@ public class RequestReader {
 	}
 
 	static String getPostContent(HttpServletRequest request) throws IOException {
+		final int maxSize_bytes = request.getAttribute(ATTRIBUTE_MAX_REQUEST_SIZE) instanceof Number configuredSize ?
+				(int) Math.min(configuredSize.longValue(), Integer.MAX_VALUE) : DEFAULT_MAX_REQUEST_SIZE_BYTES;
+		if(request.getContentLengthLong() > maxSize_bytes) {
+			throw buildRequestTooLargeException(request, maxSize_bytes);
+		}
+
+		// The announced length may be missing, so the content has to be checked as well.
 		final ServletInputStream inputStream = request.getInputStream();
-		return new String(inputStream.readAllBytes(), StandardCharsets.UTF_8);
+		final byte[] content = inputStream.readNBytes(maxSize_bytes);
+		if(content.length == maxSize_bytes && inputStream.read() != -1) {
+			throw buildRequestTooLargeException(request, maxSize_bytes);
+		}
+		return new String(content, StandardCharsets.UTF_8);
+	}
+
+	private static RequestTooLargeException buildRequestTooLargeException(HttpServletRequest request, int maxSize_bytes) {
+		final String message = String.format("Request to %s rejected: its content exceeds the limit of %d bytes.",
+				request.getRequestURI(), maxSize_bytes);
+		LOG.log(Level.WARNING, message + String.format(" If such a size is expected, increase the limit by setting the request's attribute"
+				+ " '%s' in your backend, or with TUIBackend.setMaxRequestSize_bytes(int).", ATTRIBUTE_MAX_REQUEST_SIZE));
+		return new RequestTooLargeException(message);
 	}
 
 	static Map<String, String> parsePostMap(String json) {
