@@ -62,7 +62,8 @@ public class TUIBackend implements AutoCloseable {
 	private Server m_server;
 	private Style m_style = new Style();
 	private int m_httpPort;
-	private volatile int m_maxRequestSize_bytes = RequestReader.DEFAULT_MAX_REQUEST_SIZE_BYTES;
+	private volatile int m_maxRequestSize_bytes = RequestReader.DEFAULT_MAX_REQUEST_SIZE_bytes;
+	private volatile long m_maxUploadSize_bytes = RequestReader.DEFAULT_MAX_UPLOAD_SIZE_bytes;
 
 	private final Map<String, TUIWebService> m_webServices = new HashMap<>();
 	private final Map<String, TUIPageService> m_pageServices = new HashMap<>();
@@ -122,9 +123,10 @@ public class TUIBackend implements AutoCloseable {
 					throws IOException {
 				final String uri = request.getRequestURI();
 				LOG.log(Level.INFO, String.format("URI: %s", uri));
-				// Gives the backend's configuration to the RequestReader, which only knows the request. This attribute stays in the server's
-				// memory: it is not part of the HTTP request, so the client can neither see it nor change it.
-				request.setAttribute(RequestReader.ATTRIBUTE_MAX_REQUEST_SIZE, m_maxRequestSize_bytes);
+				// Gives the backend's configuration to the RequestReader, which only knows the request. These attributes stay in the
+				// server's memory: they are not part of the HTTP request, so the client can neither see them nor change them.
+				request.setAttribute(RequestReader.ATTRIBUTE_MAX_REQUEST_SIZE_bytes, m_maxRequestSize_bytes);
+				request.setAttribute(RequestReader.ATTRIBUTE_MAX_UPLOAD_SIZE_bytes, m_maxUploadSize_bytes);
 
 				if(m_fileServices.containsKey(uri)) {
 					try {
@@ -307,15 +309,26 @@ public class TUIBackend implements AutoCloseable {
 	}
 
 	/**
-	 * Limits the size of the JSON content that a {@link RequestReader} accepts to load in memory. Beyond, the request is rejected with the
-	 * HTTP status 413. Default is {@link RequestReader#DEFAULT_MAX_REQUEST_SIZE_BYTES}.
-	 * This limit doesn't apply to the multipart requests (forms and uploaded files).
+	 * Limits the size of what a {@link RequestReader} accepts to load in memory: the JSON content, or all the text fields of a form.
+	 * Beyond, the request is rejected with the HTTP status 413. Default is {@link RequestReader#DEFAULT_MAX_REQUEST_SIZE_bytes}.
+	 * For the files, see {@link #setMaxUploadSize_bytes(long)}.
 	 */
 	public void setMaxRequestSize_bytes(int maxSize_bytes) {
 		if(maxSize_bytes <= 0) {
 			throw new IllegalArgumentException("The maximum size of a request must be positive: " + maxSize_bytes);
 		}
 		m_maxRequestSize_bytes = maxSize_bytes;
+	}
+
+	/**
+	 * Limits the size of a whole form, including its files. Beyond, the request is rejected with the HTTP status 413. Default is
+	 * {@link RequestReader#DEFAULT_MAX_UPLOAD_SIZE_bytes}.
+	 */
+	public void setMaxUploadSize_bytes(long maxSize_bytes) {
+		if(maxSize_bytes <= 0) {
+			throw new IllegalArgumentException("The maximum size of an upload must be positive: " + maxSize_bytes);
+		}
+		m_maxUploadSize_bytes = maxSize_bytes;
 	}
 
 	public void setStyle(Style style) {

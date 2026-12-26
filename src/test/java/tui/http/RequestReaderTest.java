@@ -1,4 +1,4 @@
-/* Copyright (c) 2024, Mathieu Bordas
+/* Copyright (c) 2026, Mathieu Bordas
 All rights reserved.
 
 Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
@@ -25,7 +25,14 @@ import tui.test.components.TParagraph;
 import tui.ui.components.Page;
 import tui.ui.components.Paragraph;
 import tui.ui.components.RefreshButton;
+import tui.ui.components.form.FormInputFile;
 
+import java.io.ByteArrayInputStream;
+import java.io.InputStream;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -91,6 +98,51 @@ public class RequestReaderTest {
 				assertEquals("text updated with code=FormData and session=session", paragraphs.get(0).getText());
 			}
 		}
+	}
+
+	@Test
+	public void limits() throws Exception {
+		try(TUIBackend backend = new TUIBackend(TUIBackend.findAvailablePort())) {
+			backend.registerWebService("/service", (uri, request, response) -> {
+				final RequestReader reader = new RequestReader(request);
+				final InputStream file = reader.getFileInputStream("file");
+				return new Paragraph("%d", file == null ? 0 : file.readAllBytes().length).toJsonMap();
+			});
+			backend.setMaxRequestSize_bytes(10_000);
+			backend.setMaxUploadSize_bytes(50_000);
+			backend.start();
+			final String fileField = FormInputFile.INPUT_NAME_PREFIX + "file";
+
+			assertEquals(200, postJson(backend, 9_000));
+			assertEquals(413, postJson(backend, 11_000));
+
+			assertEquals(200, postForm(backend, true, Map.of("text", 9_000, fileField, 40_000)));
+			assertEquals("the text fields are loaded in memory", 413, postForm(backend, true, Map.of("a", 6_000, "b", 6_000)));
+			assertEquals(413, postForm(backend, true, Map.of(fileField, 60_000)));
+			assertEquals("without announced length", 413, postForm(backend, false, Map.of(fileField, 60_000)));
+		}
+	}
+
+	private static int postJson(TUIBackend backend, int size) throws Exception {
+		return post(backend, "application/json", true, "[[\"text\",\"" + "x".repeat(size) + "\"]]");
+	}
+
+	private static int postForm(TUIBackend backend, boolean withLength, Map<String, Integer> sizeByField) throws Exception {
+		final StringBuilder content = new StringBuilder();
+		sizeByField.forEach((name, size) -> content.append("--limit\r\nContent-Disposition: form-data; name=\"").append(name)
+				.append("\"; filename=\"f\"\r\n\r\n").append("x".repeat(size)).append("\r\n"));
+		content.append("--limit--\r\n");
+		return post(backend, "multipart/form-data; boundary=limit", withLength, content.toString());
+	}
+
+	private static int post(TUIBackend backend, String contentType, boolean withLength, String content) throws Exception {
+		final HttpRequest.BodyPublisher publisher = withLength ? HttpRequest.BodyPublishers.ofString(content)
+				: HttpRequest.BodyPublishers.ofInputStream(() -> new ByteArrayInputStream(content.getBytes()));
+		final HttpRequest request = HttpRequest.newBuilder(URI.create(backend.sourceToURI("/service")))
+				.header("Content-Type", contentType)
+				.POST(publisher)
+				.build();
+		return HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.discarding()).statusCode();
 	}
 
 	private static @NotNull TParagraph getParagraph(TClient client) {

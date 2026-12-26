@@ -16,8 +16,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 package tui.http;
 
 /**
- * The content of a request exceeds the limit defined with {@link RequestReader#ATTRIBUTE_MAX_REQUEST_SIZE}. The backend should answer with
- * the HTTP status 413.
+ * The content of a request exceeds the limit defined with {@link RequestReader#ATTRIBUTE_MAX_REQUEST_SIZE_bytes} or
+ * {@link RequestReader#ATTRIBUTE_MAX_UPLOAD_SIZE_bytes}. The backend should answer with the HTTP status 413.
  */
 public class RequestTooLargeException extends RuntimeException {
 

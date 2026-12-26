@@ -20,14 +20,20 @@ import org.json.JSONException;
 import tui.ui.components.form.FormInputFile;
 
 import javax.servlet.MultipartConfigElement;
+import javax.servlet.ServletException;
 import javax.servlet.ServletInputStream;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.Part;
+import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.DirectoryStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
+import java.util.Collection;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -43,15 +49,28 @@ public class RequestReader {
 	public static final String FORM_ENCTYPE = "multipart/form-data";
 	public static final String FORMAT_DAY = "yyyy-MM-dd";
 
-	public static final int DEFAULT_MAX_REQUEST_SIZE_BYTES = 1024 * 1024;
+	public static final int DEFAULT_MAX_REQUEST_SIZE_bytes = 1024 * 1024;
 
 	/**
 	 * Name of the attribute that a backend can set on the {@link HttpServletRequest}, before creating the {@link RequestReader}, in order to
-	 * change the maximum size of the JSON content. Default is {@link #DEFAULT_MAX_REQUEST_SIZE_BYTES}.
+	 * change the maximum size of what is loaded in memory: the JSON content, or all the text fields of a form. Default is
+	 * {@link #DEFAULT_MAX_REQUEST_SIZE_bytes}.
 	 * This is a server-side attribute, neither an HTTP header nor a parameter: the client can't change it.
 	 * With a {@link TUIBackend}, use {@link TUIBackend#setMaxRequestSize_bytes(int)} instead.
 	 */
-	public static final String ATTRIBUTE_MAX_REQUEST_SIZE = "tui.maxRequestSize_bytes";
+	public static final String ATTRIBUTE_MAX_REQUEST_SIZE_bytes = "tui.maxRequestSize_bytes";
+
+	public static final long DEFAULT_MAX_UPLOAD_SIZE_bytes = 10 * 1024 * 1024;
+
+	/**
+	 * Same as {@link #ATTRIBUTE_MAX_REQUEST_SIZE_bytes} for the maximum size of a whole form, including its files. Default is
+	 * {@link #DEFAULT_MAX_UPLOAD_SIZE_bytes}. It can be greater because the files are not loaded in memory.
+	 * With a {@link TUIBackend}, use {@link TUIBackend#setMaxUploadSize_bytes(long)} instead.
+	 */
+	public static final String ATTRIBUTE_MAX_UPLOAD_SIZE_bytes = "tui.maxUploadSize_bytes";
+
+	/** Bigger parts are written in a temporary file. */
+	private static final int MAX_PART_SIZE_IN_MEMORY_bytes = 256;
 
 	private record FileInput(String name, InputStream inputStream) {
 	}
@@ -63,21 +82,7 @@ public class RequestReader {
 		final String contentType = request.getContentType();
 		try {
 			if(contentType != null && contentType.startsWith("multipart/")) {
-				MultipartConfigElement multipartConfigElement =
-						new MultipartConfigElement("/tmp", 2048, 2048, 256);
-				request.setAttribute("org.eclipse.multipartConfig", multipartConfigElement);
-				request.setAttribute("org.eclipse.jetty.multipartConfig", multipartConfigElement); // supports for older jetty version
-
-				for(Part part : request.getParts()) {
-					final String name = part.getName();
-
-					if(name.startsWith(FormInputFile.INPUT_NAME_PREFIX)) {
-						m_files.put(name.substring(FormInputFile.INPUT_NAME_PREFIX.length()),
-								new FileInput(part.getSubmittedFileName(), part.getInputStream()));
-					} else {
-						m_parameters.put(name, new String(part.getInputStream().readAllBytes()));
-					}
-				}
+				readParts(request);
 			} else {
 				for(Map.Entry<String, String[]> entry : request.getParameterMap().entrySet()) {
 					m_parameters.put(entry.getKey(), entry.getValue()[0]);
@@ -88,6 +93,68 @@ public class RequestReader {
 			throw e;
 		} catch(Exception e) {
 			throw new RuntimeException(e);
+		}
+	}
+
+	private void readParts(HttpServletRequest request) throws IOException, ServletException {
+		final int maxTextSize_bytes = getMaxRequestSize_bytes(request);
+		// Having one directory per request makes sure that everything is deleted, even when the upload is interrupted.
+		final Path directory = Files.createTempDirectory("tui-upload-");
+		try {
+			long textSize_bytes = 0;
+			for(Part part : getParts(request, directory)) {
+				final String name = part.getName();
+
+				if(name.startsWith(FormInputFile.INPUT_NAME_PREFIX)) {
+					m_files.put(name.substring(FormInputFile.INPUT_NAME_PREFIX.length()),
+							new FileInput(part.getSubmittedFileName(), new UploadedFileStream(part.getInputStream(), directory)));
+				} else {
+					textSize_bytes += part.getSize();
+					if(textSize_bytes > maxTextSize_bytes) {
+						throw buildRequestTooLargeException(request, maxTextSize_bytes);
+					}
+					try(InputStream input = part.getInputStream()) {
+						m_parameters.put(name, new String(input.readAllBytes()));
+					}
+				}
+			}
+		} finally {
+			// The files that are already opened can still be read after that.
+			deleteDirectory(directory);
+		}
+	}
+
+	private static void deleteDirectory(Path directory) {
+		try {
+			if(Files.exists(directory)) {
+				try(DirectoryStream<Path> files = Files.newDirectoryStream(directory)) {
+					for(Path file : files) {
+						Files.delete(file);
+					}
+				}
+				Files.delete(directory);
+			}
+		} catch(IOException e) {
+			// Windows doesn't delete an opened file: it is done when the stream is closed.
+			LOG.log(Level.FINE, "Temporary directory not deleted yet: " + directory, e);
+		}
+	}
+
+	/**
+	 * Deletes the temporary file when it is closed, for the systems where an opened file can't be deleted.
+	 */
+	private static class UploadedFileStream extends FilterInputStream {
+		private final Path m_directory;
+
+		UploadedFileStream(InputStream input, Path directory) {
+			super(input);
+			m_directory = directory;
+		}
+
+		@Override
+		public void close() throws IOException {
+			super.close();
+			deleteDirectory(m_directory);
 		}
 	}
 
@@ -218,6 +285,10 @@ public class RequestReader {
 		}
 	}
 
+	/**
+	 * @return The content of the uploaded file, or null. The stream should be closed after use, so that the temporary file is deleted on
+	 * every system.
+	 */
 	public InputStream getFileInputStream(String key) {
 		return m_files.containsKey(key) ? m_files.get(key).inputStream : null;
 	}
@@ -228,8 +299,7 @@ public class RequestReader {
 	}
 
 	static String getPostContent(HttpServletRequest request) throws IOException {
-		final int maxSize_bytes = request.getAttribute(ATTRIBUTE_MAX_REQUEST_SIZE) instanceof Number configuredSize ?
-				(int) Math.min(configuredSize.longValue(), Integer.MAX_VALUE) : DEFAULT_MAX_REQUEST_SIZE_BYTES;
+		final int maxSize_bytes = getMaxRequestSize_bytes(request);
 		if(request.getContentLengthLong() > maxSize_bytes) {
 			throw buildRequestTooLargeException(request, maxSize_bytes);
 		}
@@ -243,11 +313,51 @@ public class RequestReader {
 		return new String(content, StandardCharsets.UTF_8);
 	}
 
+	private static Collection<Part> getParts(HttpServletRequest request, Path directory) throws IOException, ServletException {
+		final long maxSize_bytes = getLimit(request, ATTRIBUTE_MAX_UPLOAD_SIZE_bytes, DEFAULT_MAX_UPLOAD_SIZE_bytes);
+		if(request.getContentLengthLong() > maxSize_bytes) {
+			throw buildUploadTooLargeException(request, maxSize_bytes);
+		}
+
+		final MultipartConfigElement multipartConfigElement = new MultipartConfigElement(directory.toString(), maxSize_bytes,
+				maxSize_bytes, MAX_PART_SIZE_IN_MEMORY_bytes);
+		request.setAttribute("org.eclipse.multipartConfig", multipartConfigElement);
+		request.setAttribute("org.eclipse.jetty.multipartConfig", multipartConfigElement); // supports for older jetty version
+		try {
+			return request.getParts();
+		} catch(IllegalStateException e) {
+			// The announced length may be missing: in that case the server checks the size while it reads the content.
+			if(e.getMessage() != null && e.getMessage().contains("exceeds")) {
+				throw buildUploadTooLargeException(request, maxSize_bytes);
+			}
+			throw e;
+		}
+	}
+
+	private static int getMaxRequestSize_bytes(HttpServletRequest request) {
+		return (int) Math.min(getLimit(request, ATTRIBUTE_MAX_REQUEST_SIZE_bytes, DEFAULT_MAX_REQUEST_SIZE_bytes), Integer.MAX_VALUE);
+	}
+
+	private static long getLimit(HttpServletRequest request, String attributeName, long defaultValue) {
+		return request.getAttribute(attributeName) instanceof Number configuredLimit ? configuredLimit.longValue() : defaultValue;
+	}
+
 	private static RequestTooLargeException buildRequestTooLargeException(HttpServletRequest request, int maxSize_bytes) {
-		final String message = String.format("Request to %s rejected: its content exceeds the limit of %d bytes.",
-				request.getRequestURI(), maxSize_bytes);
+		return buildTooLargeException(request, "its JSON content or its text fields exceed", maxSize_bytes, ATTRIBUTE_MAX_REQUEST_SIZE_bytes,
+				"setMaxRequestSize_bytes(int)");
+	}
+
+	private static RequestTooLargeException buildUploadTooLargeException(HttpServletRequest request, long maxSize_bytes) {
+		return buildTooLargeException(request, "its form (including files) exceeds", maxSize_bytes, ATTRIBUTE_MAX_UPLOAD_SIZE_bytes,
+				"setMaxUploadSize_bytes(long)");
+	}
+
+	private static RequestTooLargeException buildTooLargeException(HttpServletRequest request, String cause, long maxSize_bytes,
+			String attributeName, String setterName) {
+		final String message = String.format("Request to %s rejected: %s the limit of %d bytes.", request.getRequestURI(), cause,
+				maxSize_bytes);
 		LOG.log(Level.WARNING, message + String.format(" If such a size is expected, increase the limit by setting the request's attribute"
-				+ " '%s' in your backend, or with TUIBackend.setMaxRequestSize_bytes(int).", ATTRIBUTE_MAX_REQUEST_SIZE));
+				+ " '%s' in your backend, or with TUIBackend.%s.", attributeName, setterName));
 		return new RequestTooLargeException(message);
 	}
 

@@ -55,29 +55,40 @@ public class TUIDocsBackend extends Page {
 	}
 
 	private static void createRequestSizeSection(Section chapter) {
-		final Section section = chapter.createSubSection("Limiting the size of JSON requests");
+		final Section section = chapter.createSubSection("Limiting the size of the requests");
 
-		section.appendParagraph("In your web services, a RequestReader gives access to the parameters sent by the page. It loads the JSON"
-				+ " content in memory, that is why the size of this content is limited. The default limit is %d bytes (1 MB).",
-				RequestReader.DEFAULT_MAX_REQUEST_SIZE_BYTES);
-		section.appendParagraph("To change it in your own backend, set an attribute on the request before creating the RequestReader."
-				+ " When the limit is exceeded, a warning is logged and a RequestTooLargeException is thrown. Your backend should then"
+		section.appendParagraph("In your web services, a RequestReader gives access to the data sent by the page. It applies two limits:");
+		section.append(new List(false))
+				.append(new Paragraph.Text("%d bytes (1 MB) for what is loaded in memory: the JSON content, or all the text fields of a form,",
+						RequestReader.DEFAULT_MAX_REQUEST_SIZE_bytes))
+				.append(new Paragraph.Text("%d bytes (10 MB) for a whole form, including its files. This limit is greater because the files"
+						+ " are not loaded in memory: they are written in the temporary directory of Java, and deleted"
+						+ " after use.",
+						RequestReader.DEFAULT_MAX_UPLOAD_SIZE_bytes));
+		section.appendParagraph("To change them in your own backend, set attributes on the request before creating the RequestReader."
+				+ " When a limit is exceeded, a warning is logged and a RequestTooLargeException is thrown. Your backend should then"
 				+ " answer with the HTTP status 413:");
 		section.append(new CodeParagraph("""
 				// HttpServletRequest request, HttpServletResponse response
-				request.setAttribute(RequestReader.ATTRIBUTE_MAX_REQUEST_SIZE, 5 * 1024 * 1024); // 5 MB
+				request.setAttribute(RequestReader.ATTRIBUTE_MAX_REQUEST_SIZE_bytes, 2 * 1024 * 1024); // 2 MB
+				request.setAttribute(RequestReader.ATTRIBUTE_MAX_UPLOAD_SIZE_bytes, 50 * 1024 * 1024); // 50 MB
 				try {
 					RequestReader reader = new RequestReader(request);
 					String name = reader.getStringParameter("name");
-					// ...
+					try(InputStream file = reader.getFileInputStream("file")) {
+						// ...
+					}
 				} catch(RequestTooLargeException e) {
 					response.setStatus(413);
 				}"""));
-		section.appendParagraph("The best place to set this attribute is a code shared by all your web services, like a servlet filter."
-				+ " It stays in the server's memory: it is neither an HTTP header nor a parameter, so the client can't change it.");
-		section.appendParagraph("With TUIBackend, the attribute and the HTTP status are already managed. You only have to configure the"
-				+ " limit:");
-		section.append(new CodeParagraph("backend.setMaxRequestSize_bytes(5 * 1024 * 1024);"));
-		section.appendParagraph("This limit doesn't apply to multipart requests, which are used by the forms and to upload files.");
+		section.appendParagraph("The best place to set these attributes is a code shared by all your web services, like a servlet filter."
+				+ " They stay in the server's memory: they are neither HTTP headers nor parameters, so the client can't change them.");
+		section.appendParagraph("The limit for the forms is designed for a Jetty server. With another server, you may also have to configure"
+				+ " its own limit for multipart requests.");
+		section.appendParagraph("With TUIBackend, the attributes and the HTTP status are already managed. You only have to configure the"
+				+ " limits:");
+		section.append(new CodeParagraph("""
+				backend.setMaxRequestSize_bytes(2 * 1024 * 1024);
+				backend.setMaxUploadSize_bytes(50 * 1024 * 1024);"""));
 	}
 }
