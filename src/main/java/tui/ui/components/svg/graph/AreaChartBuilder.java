@@ -40,7 +40,7 @@ import java.util.function.Function;
  * <p>
  * Use {@link #withDrawing(BiConsumer)} to complete the chart with any SVG component.
  */
-public class AreaChartBuilder extends XYChartBuilder<AreaChartBuilder> {
+public class AreaChartBuilder extends ContinuousXYChartBuilder<AreaChartBuilder> {
 
 	/** Same as the slices of the {@link PieChartBuilder}: neighbours have to be told apart. */
 	private static final int LIGHTER_AREAS_percent = 45;

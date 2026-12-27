@@ -20,6 +20,7 @@ import tui.ui.components.Section;
 import tui.ui.components.svg.SVGLine;
 import tui.ui.components.svg.SVGText;
 import tui.ui.components.svg.graph.AreaChartBuilder;
+import tui.ui.components.svg.graph.BarChartBuilder;
 import tui.ui.components.svg.graph.LineChartBuilder;
 import tui.ui.components.svg.graph.LineChartBuilder.Scale;
 import tui.ui.components.svg.graph.PieChartBuilder;
@@ -27,6 +28,7 @@ import tui.utils.TUIColors.ColorHSL;
 
 import java.awt.*;
 import java.time.LocalDateTime;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.TreeMap;
 
@@ -41,6 +43,7 @@ public class TUIDocsGraphs extends Page {
 		createPieChartSection(chapter);
 		createLineChartSection(chapter);
 		createAreaChartSection(chapter);
+		createBarChartSection(chapter);
 	}
 
 	private static void createPieChartSection(Section chapter) {
@@ -272,6 +275,86 @@ public class TUIDocsGraphs extends Page {
 		section.appendParagraph("Without 'withZero', the y-axis starts close to the lowest value of the first serie: the changes are easier"
 				+ " to see, but the height of the first area is no longer proportional to its values.");
 		section.appendParagraph("Values must be positive. A missing value counts as zero in the stack.");
+	}
+
+	private static void createBarChartSection(Section chapter) {
+		final Section section = chapter.createSubSection("Bar chart");
+		section.appendParagraph("The BarChartBuilder displays values by category. When there are many series, their bars are side by side.");
+		section.append(new CodeParagraph("""
+				new BarChartBuilder()
+					.addSerie("2024", Map.of("Q1", 42.0, "Q2", 55.0, "Q3", 38.0, "Q4", 61.0))
+					.addSerie("2025", Map.of("Q1", 48.0, "Q2", 59.0, "Q3", 45.0, "Q4", 72.0))
+					.addSerie("2026", Map.of("Q1", 57.0, "Q2", 66.0, "Q3", 52.0, "Q4", 79.0))
+					.withCategories("Q1", "Q2", "Q3", "Q4")
+					.withYFormatter(y -> String.format("%.0f k", y))
+					.withDrawing((svg, coordinates) -> {
+						long y_px = coordinates.getY_px(70.0);
+						long left_px = coordinates.getX_px(coordinates.getXRange().min());
+						long right_px = coordinates.getX_px(coordinates.getXRange().max());
+						svg.add(new SVGLine(left_px, y_px, right_px, y_px))
+							.withStrokeDashArray(6, 4);
+						svg.add(new SVGText(left_px + 10, y_px - 6, "Target", SVGText.Anchor.START))
+							.withStrokeColor(null);
+					})
+					.toSVG(700, 320);"""));
+		section.appendParagraph("Produces:");
+		section.append(new BarChartBuilder()
+			.addSerie("2024", Map.of("Q1", 42.0, "Q2", 55.0, "Q3", 38.0, "Q4", 61.0))
+			.addSerie("2025", Map.of("Q1", 48.0, "Q2", 59.0, "Q3", 45.0, "Q4", 72.0))
+			.addSerie("2026", Map.of("Q1", 57.0, "Q2", 66.0, "Q3", 52.0, "Q4", 79.0))
+			.withCategories("Q1", "Q2", "Q3", "Q4")
+			.withYFormatter(y -> String.format("%.0f k", y))
+			.withDrawing((svg, coordinates) -> {
+				long y_px = coordinates.getY_px(70.0);
+				long left_px = coordinates.getX_px(coordinates.getXRange().min());
+				long right_px = coordinates.getX_px(coordinates.getXRange().max());
+				svg.add(new SVGLine(left_px, y_px, right_px, y_px))
+					.withStrokeDashArray(6, 4);
+				svg.add(new SVGText(left_px + 10, y_px - 6, "Target", SVGText.Anchor.START))
+					.withStrokeColor(null);
+			})
+			.toSVG(700, 320));
+
+		section.appendParagraph("The categories are displayed in the order of the Map. Use 'withCategories' when this order is not defined,"
+				+ " like with Map.of.");
+		section.appendParagraph("In 'withDrawing', x is the index of the category: the first one is centered on 0, the second one on 1, etc.");
+		section.appendParagraph("Use 'withStacking' to stack the bars. The tooltip then also displays their sum, 'withTotalLabel' changes its"
+				+ " label.");
+		section.append(new CodeParagraph("""
+				new BarChartBuilder()
+					.addSerie("Paris", Map.of("Q1", 42.0, "Q2", 55.0, "Q3", 38.0, "Q4", 61.0))
+					.addSerie("Oslo", Map.of("Q1", 23.0, "Q2", 19.0, "Q3", 27.0, "Q4", 31.0))
+					.addSerie("Sevilla", Map.of("Q1", 12.0, "Q2", 18.0, "Q3", 25.0, "Q4", 16.0))
+					.withCategories("Q1", "Q2", "Q3", "Q4")
+					.withStacking()
+					.toSVG(700, 280);"""));
+		section.appendParagraph("Produces:");
+		section.append(new BarChartBuilder()
+			.addSerie("Paris", Map.of("Q1", 42.0, "Q2", 55.0, "Q3", 38.0, "Q4", 61.0))
+			.addSerie("Oslo", Map.of("Q1", 23.0, "Q2", 19.0, "Q3", 27.0, "Q4", 31.0))
+			.addSerie("Sevilla", Map.of("Q1", 12.0, "Q2", 18.0, "Q3", 25.0, "Q4", 16.0))
+			.withCategories("Q1", "Q2", "Q3", "Q4")
+			.withStacking()
+			.toSVG(700, 280));
+		section.appendParagraph("The y-axis always contains 0. Values can be negative, they are then drawn (or stacked) downwards:");
+		section.append(new CodeParagraph("""
+				Map<String, Double> results = new LinkedHashMap<>(); // keeps the order of the categories
+				results.put("January", 12.5);
+				[...]
+				new BarChartBuilder()
+					.addSerie("Result", results)
+					.toSVG(700, 240);"""));
+		section.appendParagraph("Produces:");
+		final Map<String, Double> results = new LinkedHashMap<>();
+		results.put("January", 12.5);
+		results.put("February", 8.0);
+		results.put("March", -6.5);
+		results.put("April", -11.0);
+		results.put("May", 3.5);
+		results.put("June", 17.0);
+		section.append(new BarChartBuilder()
+			.addSerie("Result", results)
+			.toSVG(700, 240));
 	}
 
 	private static Map<Double, Double> toMonths(double... values) {

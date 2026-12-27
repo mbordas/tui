@@ -37,7 +37,7 @@ import java.util.function.Function;
  * <p>
  * Use {@link #withDrawing(BiConsumer)} to complete the chart with any SVG component.
  */
-public class LineChartBuilder extends XYChartBuilder<LineChartBuilder> {
+public class LineChartBuilder extends ContinuousXYChartBuilder<LineChartBuilder> {
 
 	public enum Scale {LEFT, RIGHT}
 

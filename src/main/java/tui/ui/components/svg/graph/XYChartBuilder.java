@@ -32,9 +32,6 @@ import tui.utils.TUIColors.ColorHSL;
 import java.awt.*;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.time.LocalDateTime;
-import java.time.LocalTime;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.EnumMap;
@@ -49,8 +46,8 @@ import java.util.function.BiFunction;
 import java.util.function.Function;
 
 /**
- * What the charts with an x-axis and at least one y-axis have in common: axes, legend, hovering and additional drawings. The x-axis contains
- * either numbers or times.
+ * What the charts with an x-axis and at least one y-axis have in common: axes, legend, hovering and additional drawings. The
+ * subclasses define what the x-axis contains.
  *
  * @param <B> The class of the builder, so that the calls can be chained.
  */
@@ -65,7 +62,7 @@ abstract class XYChartBuilder<B extends XYChartBuilder<B>> {
 	private static final int X_LABEL_OVERFLOW_px = 40;
 	private static final int Y_LABEL_OFFSET_px = 10;
 	private static final int MIN_PLOT_SIZE_px = 20;
-	private static final float AXIS_FONT_SIZE_em = 0.8f;
+	static final float AXIS_FONT_SIZE_em = 0.8f;
 
 	private static final float LEGEND_FONT_SIZE_em = 0.9f;
 	private static final int LEGEND_ROW_HEIGHT_px = 22;
@@ -107,8 +104,6 @@ abstract class XYChartBuilder<B extends XYChartBuilder<B>> {
 	final Map<Scale, Function<Double, String>> m_yFormatters = new EnumMap<>(Scale.class);
 	final Map<Scale, Range> m_yRanges = new EnumMap<>(Scale.class);
 	final Set<Scale> m_scalesWithZero = EnumSet.noneOf(Scale.class);
-	private Function<Double, String> m_xFormatter = null;
-	private Boolean m_isTime = null;
 	private boolean m_hovering = true;
 	private ColorHSL m_paletteStart = ChartStyle.DEFAULT_PALETTE_START;
 	private ColorHSL m_paletteEnd = ChartStyle.DEFAULT_PALETTE_END;
@@ -134,30 +129,21 @@ abstract class XYChartBuilder<B extends XYChartBuilder<B>> {
 
 	abstract void drawSeries(SVG svg, List<ColoredSerie> series);
 
-	/**
-	 * @param points The y values by x.
-	 */
-	public B addSerie(@NotNull String label, @NotNull Map<Double, Double> points) {
-		return addSerieOnScale(label, points, Scale.LEFT);
-	}
+	/** The range of x to display, whether there are some points or not. */
+	abstract Range computeXRange();
 
 	/**
-	 * Adds a serie with times on the x-axis. In the {@link CoordinateTransformation}, x is given by {@link Axis#toX_ms(LocalDateTime)}.
-	 *
-	 * @param points The y values by time.
+	 * @return The labels of the x-axis by abscissa, in pixels relative to the start of the axis.
 	 */
-	public B addTimeSerie(@NotNull String label, @NotNull Map<LocalDateTime, Double> points) {
-		return addTimeSerieOnScale(label, points, Scale.LEFT);
-	}
+	abstract Map<Integer, String> computeXLabels(Range xRange, int width_px);
 
-	B addSerieOnScale(String label, Map<Double, Double> points, Scale scale) {
-		return addSerie(new Serie(label, scale, new TreeMap<>(points)), false);
-	}
+	abstract Function<Double, String> computeTooltipXFormatter(Collection<Double> allX);
 
-	B addTimeSerieOnScale(String label, Map<LocalDateTime, Double> points, Scale scale) {
-		final TreeMap<Double, Double> converted = new TreeMap<>();
-		points.forEach((time, y) -> converted.put(Axis.toX_ms(time), y));
-		return addSerie(new Serie(label, scale, converted), true);
+	/**
+	 * How much space is dedicated to each x, in the coordinates of the points. When it is zero, the values are located on one precise x.
+	 */
+	double getBandWidth() {
+		return 0.0;
 	}
 
 	void checkPoint(String label, double x, Double y) {
@@ -166,17 +152,13 @@ abstract class XYChartBuilder<B extends XYChartBuilder<B>> {
 		}
 	}
 
-	private B addSerie(Serie serie, boolean isTime) {
-		if(m_isTime != null && m_isTime != isTime) {
-			throw new UIConfigurationException("Numbers and times can't be mixed on the x-axis: '%s'", serie.label);
-		}
+	B addSerie(Serie serie) {
 		if(m_series.stream().anyMatch(other -> other.label.equals(serie.label))) {
 			throw new UIConfigurationException("Label already used in this chart: '%s'", serie.label);
 		}
 		for(Map.Entry<Double, Double> point : serie.points.entrySet()) {
 			checkPoint(serie.label, point.getKey(), point.getValue());
 		}
-		m_isTime = isTime;
 		m_series.add(serie);
 		return self();
 	}
@@ -191,14 +173,6 @@ abstract class XYChartBuilder<B extends XYChartBuilder<B>> {
 
 	B withDrawingOnScale(Scale scale, BiConsumer<SVG, CoordinateTransformation> drawer) {
 		m_drawings.add(new Drawing(scale, drawer));
-		return self();
-	}
-
-	/**
-	 * Sets how the numbers of the x-axis are written. It has no effect on times.
-	 */
-	public B withXFormatter(@NotNull Function<Double, String> formatter) {
-		m_xFormatter = formatter;
 		return self();
 	}
 
@@ -312,22 +286,8 @@ abstract class XYChartBuilder<B extends XYChartBuilder<B>> {
 		return Axis.extendToLabels(widenIfEmpty(range, range.min() == 0.0 ? 1.0 : Math.abs(range.min()) / 10.0), height_px);
 	}
 
-	private Range computeXRange() {
-		final Set<Double> values = new TreeSet<>();
-		m_series.forEach(serie -> values.addAll(serie.points.keySet()));
-		if(values.isEmpty()) {
-			return new Range(0.0, 1.0);
-		}
-		final double oneMinute_ms = 60_000.0;
-		return widenIfEmpty(CoordinateTransformation.getRange(values), isTime() ? oneMinute_ms : 1.0);
-	}
-
-	private static Range widenIfEmpty(Range range, double margin) {
+	static Range widenIfEmpty(Range range, double margin) {
 		return range.min() < range.max() ? range : new Range(range.min() - margin, range.max() + margin);
-	}
-
-	private boolean isTime() {
-		return Boolean.TRUE.equals(m_isTime);
 	}
 
 	private BiFunction<Double, Axis.GridFactor, String> getYAxisFormatter(Scale scale) {
@@ -366,18 +326,7 @@ abstract class XYChartBuilder<B extends XYChartBuilder<B>> {
 					plot.height_px, color, getYAxisFormatter(Scale.RIGHT), SVGText.Anchor.START, AXIS_FONT_SIZE_em);
 		}
 		Axis.drawXAxis(svg, computeXLabels(xRange, plot.width_px), new SVGPoint(plot.left_px, plot.bottom_px()), plot.width_px,
-				X_LABELS_HEIGHT_px, color, hasRightAxis ? null : svg.addMarker(UIGraph.buildArrow(color)), AXIS_FONT_SIZE_em);
-	}
-
-	private Map<Integer, String> computeXLabels(Range xRange, int width_px) {
-		if(m_series.stream().allMatch(serie -> serie.points.isEmpty())) {
-			return Map.of();
-		} else if(isTime()) {
-			return Axis.computeXTimeLabels(width_px, new Axis.TimeRange(Axis.toTime(xRange.min()), Axis.toTime(xRange.max())));
-		} else {
-			return Axis.computeXLabels(width_px, xRange,
-					m_xFormatter == null ? Axis::formatLabel : (x, gridFactor) -> m_xFormatter.apply(x));
-		}
+				X_LABELS_HEIGHT_px, color, hasRightAxis || getBandWidth() > 0 ? null : svg.addMarker(UIGraph.buildArrow(color)), AXIS_FONT_SIZE_em);
 	}
 
 	static SVGCircle createPoint(ColoredSerie serie, double x, double y) {
@@ -459,32 +408,30 @@ abstract class XYChartBuilder<B extends XYChartBuilder<B>> {
 		long start_px = plot.left_px;
 		for(int i = 0; i < hoveredX.size(); i++) {
 			final double x = hoveredX.get(i);
+			if(getBandWidth() > 0) {
+				addBandHovering(svg, series, x, xFormatter.apply(x), plot, width_px);
+				continue;
+			}
 			final long end_px = i == hoveredX.size() - 1 ? plot.right_px()
 					: Math.round((coordinates.getPreciseX_px(x) + coordinates.getPreciseX_px(hoveredX.get(i + 1))) / 2);
 			final SVGRectangle area = new SVGRectangle(start_px, plot.top_px, end_px - start_px, plot.height_px);
 			area.setTransparent();
-			svg.addHoveringZone(area, createTooltip(series, x, xFormatter.apply(x), plot, width_px));
+			svg.addHoveringZone(area, createTooltip(series, x, xFormatter.apply(x), plot, width_px, TOOLTIP_DISTANCE_px));
 			start_px = end_px;
 		}
 	}
 
-	private Function<Double, String> computeTooltipXFormatter(Collection<Double> allX) {
-		if(!isTime()) {
-			return m_xFormatter != null ? m_xFormatter : XYChartBuilder::formatNumber;
-		}
-		final List<LocalTime> times = allX.stream().map(x -> Axis.toTime(x).toLocalTime()).toList();
-		final String pattern;
-		if(times.stream().allMatch(LocalTime.MIDNIGHT::equals)) {
-			pattern = "dd/MM/yyyy";
-		} else if(times.stream().allMatch(time -> time.getSecond() == 0 && time.getNano() == 0)) {
-			pattern = "dd/MM/yyyy HH:mm";
-		} else if(times.stream().allMatch(time -> time.getNano() == 0)) {
-			pattern = "dd/MM/yyyy HH:mm:ss";
-		} else {
-			pattern = "dd/MM/yyyy HH:mm:ss.SSS";
-		}
-		final DateTimeFormatter formatter = DateTimeFormatter.ofPattern(pattern);
-		return x -> Axis.toTime(x).format(formatter);
+	private void addBandHovering(SVG svg, List<ColoredSerie> series, double x, String title, Plot plot, int width_px) {
+		final CoordinateTransformation coordinates = series.get(0).coordinates;
+		final long start_px = Math.round(coordinates.getPreciseX_px(x - getBandWidth() / 2));
+		final long end_px = Math.round(coordinates.getPreciseX_px(x + getBandWidth() / 2));
+		final SVGRectangle area = new SVGRectangle(start_px, plot.top_px, end_px - start_px, plot.height_px);
+
+		final SVGGroup highlight = new SVGGroup();
+		highlight.add(new SVGRectangle(area)).withStrokeColor(null).withFillColor(Color.BLACK).withFillOpacity(0.06);
+		highlight.add(createTooltip(series, x, title, plot, width_px, (int) (end_px - start_px) / 2 + TOOLTIP_DISTANCE_px / 2));
+		area.setTransparent();
+		svg.addHoveringZone(area, highlight);
 	}
 
 	/** Keeps 6 significant digits, or more when the number is large: the integer part and 2 decimals are never lost. */
@@ -512,7 +459,8 @@ abstract class XYChartBuilder<B extends XYChartBuilder<B>> {
 		return null;
 	}
 
-	private SVGGroup createTooltip(List<ColoredSerie> series, double x, String title, Plot plot, int width_px) {
+	private SVGGroup createTooltip(List<ColoredSerie> series, double x, String title, Plot plot, int width_px,
+			int distance_px) {
 		final List<ColoredSerie> displayed = sortForTooltip(series).stream()
 				.filter(serie -> serie.serie.points.get(x) != null).toList();
 		final List<String> labels = new ArrayList<>();
@@ -537,13 +485,15 @@ abstract class XYChartBuilder<B extends XYChartBuilder<B>> {
 		final long x_px = Math.round(displayed.get(0).coordinates.getPreciseX_px(x));
 		final int boxWidth_px = contentWidth_px + 2 * TOOLTIP_PADDING_px;
 		final int boxHeight_px = (labels.size() + 1) * TOOLTIP_ROW_HEIGHT_px + TOOLTIP_PADDING_px;
-		final boolean fitsOnRight = x_px + TOOLTIP_DISTANCE_px + boxWidth_px <= width_px;
-		final long boxX_px = fitsOnRight ? x_px + TOOLTIP_DISTANCE_px : Math.max(0, x_px - TOOLTIP_DISTANCE_px - boxWidth_px);
+		final boolean fitsOnRight = x_px + distance_px + boxWidth_px <= width_px;
+		final long boxX_px = fitsOnRight ? x_px + distance_px : Math.max(0, x_px - distance_px - boxWidth_px);
 
 		final SVGGroup result = new SVGGroup();
-		result.add(new SVGLine(x_px, plot.top_px, x_px, plot.bottom_px())).withStrokeColor(ChartStyle.SECONDARY_TEXT_COLOR)
-				.withStrokeDashArray(3, 3);
-		displayed.forEach(serie -> result.add(createPoint(serie, x, getDrawnY(serie.serie, x))));
+		if(getBandWidth() == 0.0) {
+			result.add(new SVGLine(x_px, plot.top_px, x_px, plot.bottom_px())).withStrokeColor(ChartStyle.SECONDARY_TEXT_COLOR)
+					.withStrokeDashArray(3, 3);
+			displayed.forEach(serie -> result.add(createPoint(serie, x, getDrawnY(serie.serie, x))));
+		}
 		result.add(new SVGRectangle(boxX_px, plot.top_px, boxWidth_px, boxHeight_px).withCornerRadius(4, 4))
 				.withFillColor(Color.WHITE).withFillOpacity(0.95)
 				.withStrokeColor(ChartStyle.GRID_COLOR);
