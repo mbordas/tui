@@ -1,4 +1,4 @@
-/* Copyright (c) 2024, Mathieu Bordas
+/* Copyright (c) 2026, Mathieu Bordas
 All rights reserved.
 
 Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
@@ -24,6 +24,7 @@ import tui.ui.components.svg.SVGPoint;
 import tui.ui.components.svg.SVGRectangle;
 import tui.ui.components.svg.SVGText;
 import tui.ui.components.svg.defs.SVGMarker;
+import tui.utils.TUIColors;
 
 import java.awt.*;
 import java.util.ArrayList;
@@ -275,7 +276,8 @@ public class UIGraph {
 	}
 
 	public static SVGMarker buildArrow(Color color) {
-		final SVGMarker result = new SVGMarker("arrow", 10, 8)
+		// The id is global to the page: arrows with different colors must have different ids.
+		final SVGMarker result = new SVGMarker("arrow-" + TUIColors.toCSSHex(color).substring(1), 10, 8)
 				.withRef(0, 4);
 		result.add(new SVGPath(0, 1)
 				.lineAbsolute(9, 4)

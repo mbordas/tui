@@ -24,7 +24,6 @@ import tui.ui.components.svg.SVGGroup;
 import tui.ui.components.svg.SVGPath;
 import tui.ui.components.svg.SVGRectangle;
 import tui.ui.components.svg.SVGText;
-import tui.utils.TUIColors;
 import tui.utils.TUIColors.ColorHSL;
 
 import java.awt.*;
@@ -44,16 +43,12 @@ import java.util.function.Function;
 public class PieChartBuilder {
 
 	/**
-	 * With these ends, and {@link #computeColors(int)}, neighbour slices can be told apart up to 8 slices, including by colorblind people.
+	 * With the default palette, neighbour slices can be told apart up to 8 slices, including by colorblind people.
 	 */
-	private static final ColorHSL DEFAULT_PALETTE_START = new ColorHSL(225, 60, 42);
-	private static final ColorHSL DEFAULT_PALETTE_END = new ColorHSL(15, 60, 42);
 	private static final int LIGHTER_SLICES_percent = 45;
 
 	private static final Color SEPARATOR_COLOR = Color.WHITE;
 	private static final Color EMPTY_PIE_COLOR = new Color(230, 230, 230);
-	private static final Color TEXT_COLOR = new Color(50, 50, 50);
-	private static final Color SECONDARY_TEXT_COLOR = new Color(110, 110, 110);
 
 	private static final int MARGIN_px = 10;
 	private static final int HIGHLIGHT_GROWTH_px = 5;
@@ -63,8 +58,6 @@ public class PieChartBuilder {
 	private static final int LEGEND_COLUMN_SPACE_px = 16;
 	private static final int LEGEND_MARK_SIZE_px = 12;
 	private static final float LEGEND_FONT_SIZE_em = 0.9f;
-	private static final int DEFAULT_FONT_SIZE_px = 16;
-	private static final double AVERAGE_CHARACTER_WIDTH_em = 0.56;
 
 	/** Above this fraction, both ends of the arc would be at the same place: the slice is drawn as a full disc. */
 	private static final double FULL_DISC_FRACTION = 0.9999;
@@ -80,8 +73,8 @@ public class PieChartBuilder {
 	}
 
 	private final Map<String, Double> m_values;
-	private ColorHSL m_paletteStart = DEFAULT_PALETTE_START;
-	private ColorHSL m_paletteEnd = DEFAULT_PALETTE_END;
+	private ColorHSL m_paletteStart = ChartStyle.DEFAULT_PALETTE_START;
+	private ColorHSL m_paletteEnd = ChartStyle.DEFAULT_PALETTE_END;
 	private Map<String, ColorHSL> m_colors = Map.of();
 	private Function<Double, String> m_valueFormatter = PieChartBuilder::formatValue;
 
@@ -175,14 +168,7 @@ public class PieChartBuilder {
 	}
 
 	List<ColorHSL> computeColors(int size) {
-		if(size < 2) {
-			return List.of(m_paletteStart);
-		}
-		final List<ColorHSL> result = new ArrayList<>();
-		for(ColorHSL color : TUIColors.palette(m_paletteStart, m_paletteEnd, size)) {
-			result.add(result.size() % 2 == 0 ? color : color.lighter(LIGHTER_SLICES_percent));
-		}
-		return result;
+		return ChartStyle.computeColors(m_paletteStart, m_paletteEnd, size, LIGHTER_SLICES_percent);
 	}
 
 	private static SVGComponent drawSlice(Slice slice, Pie pie, int growth_px) {
@@ -212,11 +198,11 @@ public class PieChartBuilder {
 		final int rowHeight_px = Math.max(1, Math.min(LEGEND_ROW_HEIGHT_px, (height_px - 2 * MARGIN_px) / slices.size()));
 		final float fontSize_em = Math.min(LEGEND_FONT_SIZE_em, rowHeight_px / 20f);
 		final int maxValueWidth_px = slices.stream()
-				.mapToInt(slice -> estimateWidth_px(m_valueFormatter.apply(slice.value), fontSize_em)).max().orElse(0);
+				.mapToInt(slice -> ChartStyle.estimateWidth_px(m_valueFormatter.apply(slice.value), fontSize_em)).max().orElse(0);
 		final int maxLabelWidth_px = slices.stream()
-				.mapToInt(slice -> estimateWidth_px(slice.label, fontSize_em)).max().orElse(0);
+				.mapToInt(slice -> ChartStyle.estimateWidth_px(slice.label, fontSize_em)).max().orElse(0);
 		final int percentWidth_px = slices.stream()
-				.mapToInt(slice -> estimateWidth_px(formatPercent(slice), fontSize_em)).max().orElse(0);
+				.mapToInt(slice -> ChartStyle.estimateWidth_px(formatPercent(slice), fontSize_em)).max().orElse(0);
 
 		final int labelOffset_px = LEGEND_PADDING_px + LEGEND_MARK_SIZE_px + LEGEND_PADDING_px;
 		final int widthWithoutLabel_px = labelOffset_px + LEGEND_COLUMN_SPACE_px + maxValueWidth_px + LEGEND_COLUMN_SPACE_px
@@ -235,11 +221,11 @@ public class PieChartBuilder {
 			svg.add(new SVGRectangle(x_px + LEGEND_PADDING_px, middleY_px - markSize_px / 2, markSize_px, markSize_px).withCornerRadius(3, 3))
 					.withStrokeColor(null)
 					.withFillColor(slice.color);
-			addText(svg, x_px + labelOffset_px, middleY_px, shorten(slice.label, labelWidth_px, fontSize_em), SVGText.Anchor.START,
-					fontSize_em, TEXT_COLOR);
-			addText(svg, percentX_px - percentWidth_px - LEGEND_COLUMN_SPACE_px, middleY_px, value, SVGText.Anchor.END, fontSize_em,
-					TEXT_COLOR);
-			addText(svg, percentX_px, middleY_px, percent, SVGText.Anchor.END, fontSize_em, SECONDARY_TEXT_COLOR);
+			svg.add(ChartStyle.createText(x_px + labelOffset_px, middleY_px, ChartStyle.shorten(slice.label, labelWidth_px, fontSize_em), SVGText.Anchor.START,
+					fontSize_em, ChartStyle.TEXT_COLOR));
+			svg.add(ChartStyle.createText(percentX_px - percentWidth_px - LEGEND_COLUMN_SPACE_px, middleY_px, value, SVGText.Anchor.END, fontSize_em,
+					ChartStyle.TEXT_COLOR));
+			svg.add(ChartStyle.createText(percentX_px, middleY_px, percent, SVGText.Anchor.END, fontSize_em, ChartStyle.SECONDARY_TEXT_COLOR));
 
 			final SVGRectangle row = new SVGRectangle(x_px, y_px, rowWidth_px, rowHeight_px).withCornerRadius(4, 4);
 			addHighlight(svg, slice, pie, row, String.format("%s: %s (%s)", slice.label, value, percent));
@@ -258,25 +244,6 @@ public class PieChartBuilder {
 		area.withTitle(title);
 		highlight.add(new SVGRectangle(legendRow).withStrokeColor(null).withFillColor(Color.BLACK).withFillOpacity(0.06));
 		svg.addHoveringZone(area, highlight);
-	}
-
-	private static void addText(SVG svg, int x_px, int y_px, String text, SVGText.Anchor anchor, float fontSize_em, Color color) {
-		svg.add(new SVGText(x_px, y_px, text, anchor, SVGText.DominantBaseline.MIDDLE).withFontSize_em(fontSize_em))
-				.withStrokeColor(null)
-				.withFillColor(color);
-	}
-
-	/** The real width is only known by the browser. */
-	private static int estimateWidth_px(String text, float fontSize_em) {
-		return (int) Math.ceil(text.length() * AVERAGE_CHARACTER_WIDTH_em * fontSize_em * DEFAULT_FONT_SIZE_px);
-	}
-
-	private static String shorten(String label, int maxWidth_px, float fontSize_em) {
-		if(estimateWidth_px(label, fontSize_em) <= maxWidth_px) {
-			return label;
-		}
-		final int maxLength = (int) (maxWidth_px / (AVERAGE_CHARACTER_WIDTH_em * fontSize_em * DEFAULT_FONT_SIZE_px));
-		return label.substring(0, Math.min(label.length(), Math.max(0, maxLength - 1))).stripTrailing() + "\u2026";
 	}
 
 	private static String formatPercent(Slice slice) {

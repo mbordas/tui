@@ -1,4 +1,4 @@
-/* Copyright (c) 2025, Mathieu Bordas
+/* Copyright (c) 2026, Mathieu Bordas
 All rights reserved.
 
 Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
@@ -25,10 +25,13 @@ import tui.utils.TestUtils;
 import java.awt.*;
 import java.time.LocalDateTime;
 import java.time.Month;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 public class AxisTest {
 
@@ -85,6 +88,40 @@ public class AxisTest {
 			assertEquals(2, gridFactor.powerOfTen());
 			assertEquals(1, gridFactor.step());
 		}
+	}
+
+	@Test
+	public void yLabelsHaveNoRoundingError() {
+		final Map<Double, String> labels = Axis.computeYLabels(400, new CoordinateTransformation.Range(-0.3, 0.7), Axis::formatLabel);
+		assertEquals(List.of("-0.3", "-0.2", "-0.1", "0.0", "0.1", "0.2", "0.3", "0.4", "0.5", "0.6", "0.7"),
+				List.copyOf(labels.values()));
+	}
+
+	@Test
+	public void emptyRangeHasNoGrid() {
+		assertEquals(new Axis.GridFactor(1, 1), Axis.computeGridFactor(300, new CoordinateTransformation.Range(5.0, 5.0), 30.0));
+	}
+
+	@Test
+	public void extendToLabels() {
+		final CoordinateTransformation.Range range = Axis.extendToLabels(new CoordinateTransformation.Range(3.0, 97.0), 300);
+		assertEquals(0.0, range.min(), 1e-9);
+		assertEquals(100.0, range.max(), 1e-9);
+	}
+
+	@Test
+	public void xLabels() {
+		assertEquals(Map.of(0, "0", 100, "20", 200, "40", 300, "60", 400, "80", 500, "100"),
+				Axis.computeXLabels(500, new CoordinateTransformation.Range(0.0, 100.0),
+						(x, factor) -> String.format("%.0f", x)).entrySet().stream()
+						.filter(entry -> entry.getKey() % 100 == 0)
+						.collect(java.util.stream.Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue)));
+	}
+
+	@Test
+	public void xLabelsOverManyYears() {
+		final Map<Integer, String> labels = Axis.computeXTimeLabels(600, new Axis.TimeRange(T0, T0.plusYears(30)));
+		assertTrue(labels.toString(), labels.size() >= 3 && labels.size() <= 7);
 	}
 
 	private static final LocalDateTime T0 = LocalDateTime.of(2025, Month.AUGUST, 26, 10, 54, 48);

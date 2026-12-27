@@ -1,4 +1,4 @@
-/* Copyright (c) 2025, Mathieu Bordas
+/* Copyright (c) 2026, Mathieu Bordas
 All rights reserved.
 
 Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
@@ -25,6 +25,7 @@ import tui.ui.components.svg.defs.SVGMarker;
 
 import java.awt.*;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
@@ -34,6 +35,7 @@ import java.time.temporal.TemporalUnit;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -54,6 +56,10 @@ import static java.time.temporal.ChronoUnit.YEARS;
 
 public class Axis {
 
+	private static final double MIN_Y_LABEL_HEIGHT_px = 30;
+	private static final int X_LABEL_SPACE_px = 16;
+	private static final float DEFAULT_FONT_SIZE_em = 1.0f;
+
 	public record GridFactor(int powerOfTen, int step) {
 
 		double multiply(double input) {
@@ -61,7 +67,7 @@ public class Axis {
 		}
 
 		double computeNextY(double inputY) {
-			int intValueOfPower = (int) Math.floor(inputY / (Math.pow(10.0, powerOfTen) * step));
+			double intValueOfPower = Math.floor(inputY / (Math.pow(10.0, powerOfTen) * step));
 			double lowValue = Math.pow(10.0, powerOfTen) * intValueOfPower * step;
 			if(inputY > lowValue) {
 				return Math.pow(10.0, powerOfTen) * step * (intValueOfPower + 1);
@@ -91,16 +97,69 @@ public class Axis {
 
 	public static Map<Double, String> computeYLabels(long height_px, CoordinateTransformation.Range yValuesRange,
 			BiFunction<Double, GridFactor, String> formatter) {
-		double minLabelHeight_px = 30;
-		final GridFactor gridFactor = computeGridFactor(height_px, yValuesRange, minLabelHeight_px);
+		return computeLabels(yValuesRange, computeGridFactor(height_px, yValuesRange, MIN_Y_LABEL_HEIGHT_px), formatter);
+	}
 
+	private static Map<Double, String> computeLabels(CoordinateTransformation.Range range, GridFactor gridFactor,
+			BiFunction<Double, GridFactor, String> formatter) {
 		final Map<Double, String> result = new TreeMap<>();
-		double y = gridFactor.computeNextY(yValuesRange.min());
-		while(y <= yValuesRange.max()) {
-			result.put(y, formatter.apply(y, gridFactor));
-			y += gridFactor.multiply(1.0);
+		final double step = gridFactor.multiply(1.0);
+		// Each value is computed from its index: adding the step many times would accumulate the rounding errors, and miss the last label.
+		final double tolerance = 1e-6;
+		final long firstIndex = (long) Math.ceil(range.min() / step - tolerance);
+		final long lastIndex = (long) Math.floor(range.max() / step + tolerance);
+		for(long index = firstIndex; index <= lastIndex; index++) {
+			final double value = index * step;
+			result.put(value, formatter.apply(value, gridFactor));
+		}
+		return result;
+	}
+
+	/**
+	 * Default format of the labels: gives as many decimals as needed by the grid.
+	 */
+	public static String formatLabel(double value, GridFactor gridFactor) {
+		return String.format(Locale.US, "%,." + Math.max(0, -gridFactor.powerOfTen()) + "f", value);
+	}
+
+	/**
+	 * Extends the range so that it starts and ends with a label of the y-axis.
+	 */
+	static CoordinateTransformation.Range extendToLabels(CoordinateTransformation.Range range, long height_px) {
+		CoordinateTransformation.Range result = range;
+		double previousStep = 0.0;
+		double step = computeGridFactor(height_px, result, MIN_Y_LABEL_HEIGHT_px).multiply(1.0);
+		while(step > previousStep) { // Extending the range may lead to a larger step
+			final double tolerance = 1e-6;
+			result = new CoordinateTransformation.Range(Math.floor(range.min() / step + tolerance) * step,
+					Math.ceil(range.max() / step - tolerance) * step);
+			previousStep = step;
+			step = computeGridFactor(height_px, result, MIN_Y_LABEL_HEIGHT_px).multiply(1.0);
+		}
+		return result;
+	}
+
+	/**
+	 * Computes the labels of a numeric x-axis. The space between labels depends on their width.
+	 *
+	 * @return Each entry of the Map gives the abscissa relative to the start of x-axis (in pixels), and the label.
+	 */
+	public static Map<Integer, String> computeXLabels(long width_px, CoordinateTransformation.Range xRange,
+			BiFunction<Double, GridFactor, String> formatter) {
+		Map<Double, String> labels = Map.of();
+		int labelWidth_px = 0;
+		int requiredWidth_px = 20;
+		while(requiredWidth_px > labelWidth_px) {
+			labelWidth_px = requiredWidth_px;
+			labels = computeLabels(xRange, computeGridFactor(width_px, xRange, labelWidth_px + X_LABEL_SPACE_px), formatter);
+			requiredWidth_px = labels.values().stream()
+					.mapToInt(label -> ChartStyle.estimateWidth_px(label, DEFAULT_FONT_SIZE_em)).max().orElse(0);
 		}
 
+		final CoordinateTransformation.AffineTransformation transform_px = CoordinateTransformation.computeAffineTransformation(
+				xRange.min(), xRange.max(), 0, width_px);
+		final Map<Integer, String> result = new TreeMap<>();
+		labels.forEach((x, label) -> result.put((int) Math.round(transform_px.transform(x)), label));
 		return result;
 	}
 
@@ -122,6 +181,11 @@ public class Axis {
 	 */
 	public static Set<Integer> drawYAxisWithArrow(SVG svg, CoordinateTransformation.Range yRange, SVGPoint axisStart,
 			long height_px, Color color, BiFunction<Double, GridFactor, String> formatter, SVGText.Anchor anchor) {
+		return drawYAxisWithArrow(svg, yRange, axisStart, height_px, color, formatter, anchor, DEFAULT_FONT_SIZE_em);
+	}
+
+	static Set<Integer> drawYAxisWithArrow(SVG svg, CoordinateTransformation.Range yRange, SVGPoint axisStart,
+			long height_px, Color color, BiFunction<Double, GridFactor, String> formatter, SVGText.Anchor anchor, float fontSize_em) {
 		final SVGMarker endMarker = svg.addMarker(UIGraph.buildArrow(color));
 
 		final SVGPath yAxis = new SVGPath(axisStart.x(), axisStart.y()).lineRelative(0, -height_px);
@@ -137,7 +201,7 @@ public class Axis {
 
 		final Set<Integer> result = new TreeSet<>();
 		for(Map.Entry<Double, String> entry : yLabels.entrySet()) {
-			int y_px = (int) yTransform_px.transform(entry.getKey());
+			int y_px = (int) Math.round(yTransform_px.transform(entry.getKey()));
 			result.add(-y_px);
 			svg.add(new SVGPath(axisStart.x() - 4, axisStart.y() - y_px).lineRelative(8, 0).withStrokeColor(color));
 
@@ -146,7 +210,8 @@ public class Axis {
 				case MIDDLE -> new SVGPoint(axisStart.x(), axisStart.y() - y_px);
 				case END -> new SVGPoint(axisStart.x() - 10, axisStart.y() - y_px);
 			};
-			svg.add(new SVGText(textAnchorPoint.x(), textAnchorPoint.y(), entry.getValue(), anchor)
+			svg.add(new SVGText(textAnchorPoint, entry.getValue(), anchor, SVGText.DominantBaseline.MIDDLE)
+					.withFontSize_em(fontSize_em)
 					.withStrokeColor(null)
 					.withFillColor(color));
 		}
@@ -181,6 +246,9 @@ public class Axis {
 		GridFactor result = new GridFactor(1, 1);
 		if(yValuesRange != null) {
 			double range_u = yValuesRange.max() - yValuesRange.min(); // value in raw (and unknown) unit
+			if(!(range_u > 0.0)) {
+				return result; // No step would be better than another
+			}
 			double unitHeight_px = (height_px + minLabelHeight_px) / range_u;
 			while(result.multiply(unitHeight_px) > minLabelHeight_px) {
 				result = result.less();
@@ -214,6 +282,17 @@ public class Axis {
 		long size_ms() {
 			return getDuration_ms(min, max);
 		}
+	}
+
+	/**
+	 * Converts a time into the abscissa used by the charts, see {@link LineChartBuilder#addTimeSerie}.
+	 */
+	public static double toX_ms(LocalDateTime time) {
+		return getMillis(time);
+	}
+
+	static LocalDateTime toTime(double x_ms) {
+		return LocalDateTime.ofInstant(Instant.ofEpochMilli((long) x_ms), ZoneId.systemDefault());
 	}
 
 	private static long getMillis(LocalDateTime time) {
@@ -310,7 +389,8 @@ public class Axis {
 			case MINUTES -> new LabellingPlan(gridStart, MINUTES, List.of(1, 2, 5, 10, 15, 20, 30));
 			case HOURS -> new LabellingPlan(gridStart, HOURS, List.of(1, 2, 4, 5, 6, 8, 12));
 			case DAYS, WEEKS -> new LabellingPlan(gridStart, DAYS, List.of(1, 2, 7));
-			case MONTHS, YEARS -> new LabellingPlan(gridStart, MONTHS, List.of(1, 2, 3, 4, 6));
+			case MONTHS -> new LabellingPlan(gridStart, MONTHS, List.of(1, 2, 3, 4, 6));
+			case YEARS -> new LabellingPlan(gridStart, MONTHS, List.of(1, 2, 3, 4, 6, 12, 24, 60, 120, 240, 600, 1200, 2400, 6000, 12000));
 			case DECADES -> new LabellingPlan(gridStart, DECADES, List.of(1, 2, 5, 10));
 			case CENTURIES -> new LabellingPlan(gridStart, CENTURIES, List.of(1, 2, 5, 10));
 			default -> new LabellingPlan(gridStart, formatPrecision, List.of(1));
@@ -339,6 +419,9 @@ public class Axis {
 					optimalFormat = new TimeFormatter(labelFormat, labellingPlan, step);
 				}
 			}
+		}
+		if(optimalFormat == null) {
+			return new TreeMap<>(); // Not enough space for any label
 		}
 		final DateTimeFormatter formatter = DateTimeFormatter.ofPattern(optimalFormat.format().pattern);
 
@@ -393,8 +476,25 @@ public class Axis {
 	private static void drawXAxis(SVG svg, TimeRange timeRange,
 			SVGPoint start, long length_px,
 			long verticalSpaceForText_px, Color color, @Nullable SVGMarker endMarker) {
+		drawXAxis(svg, computeXTimeLabels(length_px, timeRange), start, length_px, verticalSpaceForText_px, color, endMarker,
+				DEFAULT_FONT_SIZE_em);
+	}
 
-		final Map<Integer, String> xAxisLabels = computeXTimeLabels(length_px, timeRange);
+	/**
+	 * Same as {@link #drawXAxisWithArrow(SVG, TimeRange, SVGPoint, long, long, Color)} for numbers.
+	 */
+	public static void drawXAxisWithArrow(SVG svg, CoordinateTransformation.Range xRange, SVGPoint start, long length_px,
+			long verticalSpaceForText_px, Color color, BiFunction<Double, GridFactor, String> formatter) {
+		final SVGMarker endMarker = svg.addMarker(UIGraph.buildArrow(color));
+		drawXAxis(svg, computeXLabels(length_px, xRange, formatter), start, length_px, verticalSpaceForText_px, color, endMarker,
+				DEFAULT_FONT_SIZE_em);
+	}
+
+	/**
+	 * @param xAxisLabels The labels by abscissa, in pixels relative to <code>start</code>.
+	 */
+	static void drawXAxis(SVG svg, Map<Integer, String> xAxisLabels, SVGPoint start, long length_px,
+			long verticalSpaceForText_px, Color color, @Nullable SVGMarker endMarker, float fontSize_em) {
 
 		final SVGPath xAxis = new SVGPath(start.x(), start.y()).lineRelative(length_px, 0);
 		xAxis.withStrokeColor(color);
@@ -407,7 +507,7 @@ public class Axis {
 			final long x_px = start.x() + entry.getKey();
 			svg.add(new SVGPath(x_px, start.y() - 4).lineRelative(0, 8).withStrokeColor(color));
 			svg.add(new SVGText(x_px, start.y() + 4L * verticalSpaceForText_px / 5, entry.getValue(), SVGText.Anchor.MIDDLE)
-					.withFontSize_em(1.0f)
+					.withFontSize_em(fontSize_em)
 					.withStrokeColor(null)
 					.withFillColor(color));
 		}

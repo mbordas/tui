@@ -1,4 +1,4 @@
-/* Copyright (c) 2024, Mathieu Bordas
+/* Copyright (c) 2026, Mathieu Bordas
 All rights reserved.
 
 Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
@@ -46,10 +46,38 @@ public class CoordinateTransformation {
 
 	final AffineTransformation m_x_transformation;
 	final AffineTransformation m_y_transformation;
+	private final Range m_xRange;
+	private final Range m_yRange;
 
 	public CoordinateTransformation(SVGPoint topLeft, long width_px, long height_px, Range range_X, Range range_Y) {
 		m_x_transformation = computeAffineTransformation(range_X.min, range_X.max, topLeft.x(), topLeft.x() + width_px);
 		m_y_transformation = computeAffineTransformation(range_Y.min, range_Y.max, topLeft.y() + height_px, topLeft.y());
+		m_xRange = range_X;
+		m_yRange = range_Y;
+	}
+
+	/** The range of x, in user space, that is displayed. */
+	public Range getXRange() {
+		return m_xRange;
+	}
+
+	/** The range of y, in user space, that is displayed. */
+	public Range getYRange() {
+		return m_yRange;
+	}
+
+	/**
+	 * Same as {@link #getX_px(double)}, for shapes that need to be more precise than one pixel.
+	 */
+	public double getPreciseX_px(double x) {
+		return m_x_transformation.transform(x);
+	}
+
+	/**
+	 * Same as {@link #getY_px(double)}, for shapes that need to be more precise than one pixel.
+	 */
+	public double getPreciseY_px(double y) {
+		return m_y_transformation.transform(y);
 	}
 
 	public long getX_px(double x) {

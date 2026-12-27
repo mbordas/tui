@@ -17,10 +17,17 @@ package tui.docs;
 
 import tui.ui.components.Page;
 import tui.ui.components.Section;
+import tui.ui.components.svg.SVGLine;
+import tui.ui.components.svg.SVGText;
+import tui.ui.components.svg.graph.LineChartBuilder;
+import tui.ui.components.svg.graph.LineChartBuilder.Scale;
 import tui.ui.components.svg.graph.PieChartBuilder;
 import tui.utils.TUIColors.ColorHSL;
 
+import java.awt.*;
+import java.time.LocalDateTime;
 import java.util.Map;
+import java.util.TreeMap;
 
 public class TUIDocsGraphs extends Page {
 
@@ -31,6 +38,7 @@ public class TUIDocsGraphs extends Page {
 		chapter.appendParagraph("TUI provides builders for standard graphs. Each builder produces a regular SVG.");
 
 		createPieChartSection(chapter);
+		createLineChartSection(chapter);
 	}
 
 	private static void createPieChartSection(Section chapter) {
@@ -81,5 +89,134 @@ public class TUIDocsGraphs extends Page {
 						"No", new ColorHSL(10, 70, 55),
 						"No opinion", new ColorHSL(0, 0, 75)))
 				.toSVG(600, 200));
+	}
+
+	private static void createLineChartSection(Section chapter) {
+		final Section section = chapter.createSubSection("Line chart");
+		section.appendParagraph("The LineChartBuilder draws one or many curves. Each curve has a label and its points: the y values by x.");
+		section.append(new CodeParagraph("""
+				Map<Double, Double> paris = Map.of(1.0, 5.0, 2.0, 6.0, 3.0, 9.5, [...]);
+				SVG svg = new LineChartBuilder()
+					.addSerie("Paris", paris)
+					.addSerie("Oslo", oslo)
+					.addSerie("Sevilla", sevilla)
+					.toSVG(700, 320);"""));
+		section.appendParagraph("Produces:");
+		section.append(new LineChartBuilder()
+				.addSerie("Paris", toMonths(5.0, 6.0, 9.5, 12.5, 16.0, 19.5, 21.5, 21.0, 17.5, 13.5, 8.5, 5.5))
+				.addSerie("Oslo", toMonths(-4.0, -3.5, 0.5, 5.5, 11.5, 15.5, 18.0, 16.5, 11.5, 6.0, 1.0, -3.5))
+				.addSerie("Sevilla", toMonths(11.0, 12.5, 15.5, 17.5, 21.5, 26.0, 29.0, 28.5, 25.0, 20.0, 15.0, 12.0))
+				.toSVG(700, 320));
+		section.appendParagraph("Move the mouse over the chart to read the values. A null value interrupts the curve.");
+
+		createTwoScalesSection(section);
+		createZeroSection(section);
+		createTimeSection(section);
+	}
+
+	private static void createTwoScalesSection(Section parent) {
+		final Section section = parent.createSubSection("Two scales and additional drawings");
+		section.appendParagraph("A curve can be drawn on a second scale, which has its own axis on the right. The legend of a curve is on the"
+				+ " same side as its axis.");
+		section.appendParagraph("Use 'withDrawing' to complete the chart with any SVG component. You are given a CoordinateTransformation"
+				+ " that converts the coordinates of the points into pixels. Give Scale.RIGHT as first parameter to use the right scale.");
+		section.append(new CodeParagraph("""
+				new LineChartBuilder()
+					.addSerie("Temperature", temperatures)
+					.addSerie("Power", powers, Scale.RIGHT)
+					.withYFormatter(Scale.LEFT, y -> String.format("%.0f\u00b0C", y))
+					.withYFormatter(Scale.RIGHT, y -> String.format("%.0f W", y))
+					.withXFormatter(x -> String.format("%.0f min", x))
+					.withDrawing((svg, coordinates) -> {
+						long y_px = coordinates.getY_px(60.0);
+						long left_px = coordinates.getX_px(coordinates.getXRange().min());
+						long right_px = coordinates.getX_px(coordinates.getXRange().max());
+						svg.add(new SVGLine(left_px, y_px, right_px, y_px))
+							.withStrokeColor(Color.RED)
+							.withStrokeDashArray(6, 4);
+						svg.add(new SVGText(right_px - 10, y_px - 6, "Limit", SVGText.Anchor.END))
+							.withStrokeColor(null)
+							.withFillColor(Color.RED);
+					})
+					.toSVG(700, 320);"""));
+		section.appendParagraph("Produces:");
+
+		final Map<Double, Double> temperatures = new TreeMap<>();
+		final Map<Double, Double> powers = new TreeMap<>();
+		for(double x = 0.0; x <= 60.0; x += 2.0) {
+			temperatures.put(x, 20.0 + 55.0 * (1.0 - Math.exp(-x / 18.0)));
+			powers.put(x, 300.0 + 1700.0 * Math.exp(-x / 14.0));
+		}
+		section.append(new LineChartBuilder()
+			.addSerie("Temperature", temperatures)
+			.addSerie("Power", powers, Scale.RIGHT)
+			.withYFormatter(Scale.LEFT, y -> String.format("%.0f\u00b0C", y))
+			.withYFormatter(Scale.RIGHT, y -> String.format("%.0f W", y))
+			.withXFormatter(x -> String.format("%.0f min", x))
+			.withDrawing((svg, coordinates) -> {
+				long y_px = coordinates.getY_px(60.0);
+				long left_px = coordinates.getX_px(coordinates.getXRange().min());
+				long right_px = coordinates.getX_px(coordinates.getXRange().max());
+				svg.add(new SVGLine(left_px, y_px, right_px, y_px))
+					.withStrokeColor(Color.RED)
+					.withStrokeDashArray(6, 4);
+				svg.add(new SVGText(right_px - 10, y_px - 6, "Limit", SVGText.Anchor.END))
+					.withStrokeColor(null)
+					.withFillColor(Color.RED);
+			})
+			.toSVG(700, 320));
+		section.appendParagraph("The drawings are under the zones that react to the mouse. If you add a title or a clickable zone, call"
+				+ " withHovering(false).");
+	}
+
+	private static void createZeroSection(Section parent) {
+		final Section section = parent.createSubSection("Displaying zero");
+		section.appendParagraph("By default, each scale is computed from its points, so the value 0 may not be displayed. Use 'withZero' to"
+				+ " extend one scale, or both, down (or up) to 0:");
+		section.append(new CodeParagraph("""
+				new LineChartBuilder()
+					.addSerie("Price", prices)
+					.addSerie("Sales", sales, Scale.RIGHT)
+					.withZero(Scale.LEFT, Scale.RIGHT)
+					.toSVG(700, 260);"""));
+		section.appendParagraph("Produces:");
+		final Map<Double, Double> prices = toMonths(82.0, 84.0, 83.0, 87.0, 90.0, 92.0, 91.0, 94.0, 96.0, 95.0, 98.0, 99.0);
+		final Map<Double, Double> sales = toMonths(640.0, 610.0, 625.0, 580.0, 560.0, 530.0, 545.0, 510.0, 490.0, 500.0, 470.0, 455.0);
+		section.append(new LineChartBuilder()
+			.addSerie("Price", prices)
+			.addSerie("Sales", sales, Scale.RIGHT)
+			.withZero(Scale.LEFT, Scale.RIGHT)
+			.toSVG(700, 260));
+		section.appendParagraph("If you also call 'withYRange' for the same scale, the range that you have set is kept.");
+	}
+
+	private static void createTimeSection(Section parent) {
+		final Section section = parent.createSubSection("Times");
+		section.appendParagraph("The x-axis can also contain times:");
+		section.append(new CodeParagraph("""
+				Map<LocalDateTime, Double> visitors = [...];
+				new LineChartBuilder()
+					.addTimeSerie("Visitors", visitors)
+					.withYRange(Scale.LEFT, 0, 500)
+					.toSVG(700, 260);"""));
+		section.appendParagraph("Produces:");
+		final Map<LocalDateTime, Double> visitors = new TreeMap<>();
+		final LocalDateTime start = LocalDateTime.of(2026, 6, 1, 0, 0);
+		for(int hour = 0; hour <= 72; hour++) {
+			visitors.put(start.plusHours(hour), Math.rint(220.0 - 180.0 * Math.cos(2 * Math.PI * (hour - 3) / 24.0) + hour));
+		}
+		section.append(new LineChartBuilder()
+				.addTimeSerie("Visitors", visitors)
+				.withYRange(Scale.LEFT, 0, 500)
+				.toSVG(700, 260));
+		section.appendParagraph("In your drawings, use Axis.toX_ms(time) to get the x of a time.");
+	}
+
+	private static Map<Double, Double> toMonths(double... values) {
+		final Map<Double, Double> result = new TreeMap<>();
+		for(double value : values) {
+			result.put(result.size() + 1.0, value);
+		}
+		return result;
 	}
 }
