@@ -1,4 +1,4 @@
-/* Copyright (c) 2024, Mathieu Bordas
+/* Copyright (c) 2026, Mathieu Bordas
 All rights reserved.
 
 Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
@@ -34,7 +34,6 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
-import java.net.URISyntaxException;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
@@ -180,7 +179,7 @@ public class TClient {
 	private void download(String target, Map<String, Object> parameters, OutputStream outputStream, boolean multipart) {
 		try {
 			m_httpClient.download(target, parameters, outputStream, multipart);
-		} catch(URISyntaxException | IOException e) {
+		} catch(IOException e) {
 			throw new RuntimeException(e);
 		}
 	}

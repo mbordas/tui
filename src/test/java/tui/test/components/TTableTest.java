@@ -1,4 +1,4 @@
-/* Copyright (c) 2024, Mathieu Bordas
+/* Copyright (c) 2026, Mathieu Bordas
 All rights reserved.
 
 Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
@@ -15,7 +15,6 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 package tui.test.components;
 
-import org.apache.http.HttpException;
 import org.jetbrains.annotations.Nullable;
 import org.junit.Test;
 import org.openqa.selenium.By;
@@ -88,7 +87,7 @@ public class TTableTest extends TestWithBackend {
 	}
 
 	@Test
-	public void paging() throws HttpException {
+	public void paging() {
 		final Collection<TablePickerTest.Item> items = TableTest.buildItems(18);
 
 		final Page page = new Page("Home", "/index");

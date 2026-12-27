@@ -1,4 +1,4 @@
-/* Copyright (c) 2024, Mathieu Bordas
+/* Copyright (c) 2026, Mathieu Bordas
 All rights reserved.
 
 Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
@@ -15,7 +15,6 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 package tui.test.components;
 
-import org.apache.http.HttpException;
 import org.junit.Test;
 import tui.json.JsonMap;
 import tui.json.JsonParserNoDependency;
@@ -41,7 +40,7 @@ public class TPageTest extends TestWithBackend {
 	}
 
 	@Test
-	public void browse() throws HttpException {
+	public void browse() {
 		final Page page = new Page("Home", "/index");
 		startBackend(page);
 

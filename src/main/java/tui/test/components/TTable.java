@@ -1,4 +1,4 @@
-/* Copyright (c) 2024, Mathieu Bordas
+/* Copyright (c) 2026, Mathieu Bordas
 All rights reserved.
 
 Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
@@ -15,7 +15,6 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 package tui.test.components;
 
-import org.apache.http.HttpException;
 import org.jetbrains.annotations.NotNull;
 import tui.json.JsonArray;
 import tui.json.JsonConstants;
@@ -150,7 +149,7 @@ public class TTable extends TRefreshableComponent {
 	/**
 	 * Clicks on button '<' and waits table to load previous page.
 	 */
-	public void clickPreviousPage() throws HttpException {
+	public void clickPreviousPage() {
 		if(m_pageInfo == null) {
 			throw new BadComponentException("Table has no paging set");
 		}
@@ -163,7 +162,7 @@ public class TTable extends TRefreshableComponent {
 	/**
 	 * Clicks on button '>' and waits table to load next page.
 	 */
-	public void clickNextPage() throws HttpException {
+	public void clickNextPage() {
 		if(m_pageInfo == null) {
 			throw new BadComponentException("Table has no paging set");
 		}
