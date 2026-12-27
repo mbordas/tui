@@ -18,6 +18,7 @@ package tui.http;
 import org.jetbrains.annotations.NotNull;
 import org.junit.Test;
 import org.openqa.selenium.WebElement;
+import tui.json.JsonException;
 import tui.test.Browser;
 import tui.test.TClient;
 import tui.test.components.TComponent;
@@ -35,15 +36,21 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.logging.Handler;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 public class RequestReaderTest {
@@ -162,6 +169,52 @@ public class RequestReaderTest {
 		button.setParameter("code", "FormData");
 		button.connectListener(paragraph);
 		return page;
+	}
+
+	/**
+	 * The content may include a password, which must not be written in the logs.
+	 */
+	@Test
+	public void invalidJsonIsNotDisclosed() {
+		final List<String> messages = new ArrayList<>();
+		final Handler handler = new Handler() {
+			@Override
+			public void publish(LogRecord record) {
+				messages.add(record.getMessage());
+			}
+
+			@Override
+			public void flush() {
+			}
+
+			@Override
+			public void close() {
+			}
+		};
+		final Logger logger = Logger.getLogger(RequestReader.class.getSimpleName());
+		logger.addHandler(handler);
+		try {
+			for(String json : List.of("[[\"password\",\"secret\"", "[\"secret\"]", "[[\"password\",\"\\usecret\"]]", "secret")) {
+				final JsonException exception = assertThrows(JsonException.class, () -> RequestReader.parsePostMap(json));
+				assertNull(exception.getCause());
+				messages.add(exception.getMessage());
+			}
+		} finally {
+			logger.removeHandler(handler);
+		}
+
+		assertEquals(8, messages.size());
+		assertEquals("Invalid JSON at character 22 of 21: unexpected end", messages.get(0));
+		messages.forEach((message) -> assertFalse(message, message.contains("secret")));
+	}
+
+	@Test
+	public void parsePostMapWithAllTypes() {
+		final Map<String, String> map = RequestReader.parsePostMap(
+				"[[\"text\",\"\\u00e9\"],[\"long\",12],[\"double\",10000000.5],[\"boolean\",true],[\"null\",null],[\"array\",[1,\"a\"]]]");
+
+		assertEquals(Map.of("text", "é", "long", "12", "double", "10000000.5", "boolean", "true", "null", "null", "array", "[1,\"a\"]"), map);
+		assertTrue(RequestReader.parsePostMap("[]").isEmpty());
 	}
 
 	@Test

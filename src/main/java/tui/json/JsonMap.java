@@ -1,4 +1,4 @@
-/* Copyright (c) 2024, Mathieu Bordas
+/* Copyright (c) 2026, Mathieu Bordas
 All rights reserved.
 
 Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
@@ -100,7 +100,7 @@ public class JsonMap extends JsonObject {
 		}
 		final JsonObject jsonObject = m_children.get(key);
 		if(jsonObject instanceof JsonValue<?> jsonValue) {
-			return "" + jsonValue.getValue();
+			return jsonValue.getValue() == null ? null : "" + jsonValue.getValue();
 		}
 		throw new JsonException("Child '%s' is not a supported value", key);
 	}
@@ -204,7 +204,7 @@ public class JsonMap extends JsonObject {
 		endOfTag(result);
 		if(m_type != null) {
 			prettyPrintTab(result, 1)
-					.append(String.format("\"" + JsonObject.KEY_TYPE + "\": \"%s\",", m_type));
+					.append(String.format("\"" + JsonObject.KEY_TYPE + "\": \"%s\"%s", m_type, m_children.isEmpty() ? "" : ","));
 			endOfTag(result);
 		}
 

@@ -15,8 +15,12 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 package tui.http;
 
-import org.json.JSONArray;
-import org.json.JSONException;
+import tui.json.JsonArray;
+import tui.json.JsonDouble;
+import tui.json.JsonException;
+import tui.json.JsonObject;
+import tui.json.JsonParserNoDependency;
+import tui.json.JsonValue;
 import tui.ui.components.form.FormInputFile;
 
 import javax.servlet.MultipartConfigElement;
@@ -27,6 +31,7 @@ import javax.servlet.http.Part;
 import java.io.FilterInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
@@ -71,6 +76,8 @@ public class RequestReader {
 
 	/** Bigger parts are written in a temporary file. */
 	private static final int MAX_PART_SIZE_IN_MEMORY_bytes = 256;
+
+	private static final String JSON_FORMAT_ERROR = "Invalid JSON: an array of [name, value] pairs is expected";
 
 	private record FileInput(String name, InputStream inputStream) {
 	}
@@ -362,29 +369,36 @@ public class RequestReader {
 	}
 
 	static Map<String, String> parsePostMap(String json) {
-		if(json.trim().isEmpty()) {
-			return new HashMap<>();
+		final Map<String, String> result = new LinkedHashMap<>();
+		if(json.isBlank()) {
+			return result;
 		}
 
-		final Map<String, String> result = new LinkedHashMap<>();
+		// The content may include a password or personal data, so it must appear neither in the logs nor in the exceptions.
 		try {
-			final JSONArray object = new JSONArray(json);
-			if(!object.isEmpty()) {
-				int index = 0;
-				JSONArray entry = object.getJSONArray(index);
-				while(entry != null) {
-					result.put(entry.get(0).toString(), entry.get(1).toString());
-					try {
-						entry = object.getJSONArray(++index);
-					} catch(JSONException e) {
-						break;
-					}
-				}
+			if(!(JsonParserNoDependency.parse(json) instanceof JsonArray entries)) {
+				throw new JsonException(JSON_FORMAT_ERROR);
 			}
-		} catch(Exception e) {
-			LOG.log(Level.SEVERE, String.format("Exception parsing json: %s", json));
+			for(JsonObject item : entries.getItems()) {
+				if(!(item instanceof JsonArray entry) || entry.size() != 2) {
+					throw new JsonException(JSON_FORMAT_ERROR);
+				}
+				result.put(toParameter(entry.get(0)), toParameter(entry.get(1)));
+			}
+		} catch(JsonException e) {
+			LOG.log(Level.SEVERE, e.getMessage());
 			throw e;
 		}
 		return result;
+	}
+
+	private static String toParameter(JsonObject value) {
+		if(value instanceof JsonDouble number) {
+			return BigDecimal.valueOf(number.getValue()).toPlainString();
+		} else if(value instanceof JsonValue<?> simpleValue) {
+			return String.valueOf(simpleValue.getValue());
+		} else {
+			return value.toJson();
+		}
 	}
 }

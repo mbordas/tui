@@ -16,7 +16,7 @@ public class JsonDouble extends JsonValue<Double> {
 
 	@Override
 	public String toJson() {
-		return String.format("%f", getValue());
+		return getValue().toString(); // String.format would write a comma with some locales
 	}
 
 	@Override

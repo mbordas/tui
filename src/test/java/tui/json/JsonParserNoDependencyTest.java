@@ -1,26 +1,58 @@
 package tui.json;
 
 import junit.framework.TestCase;
-import org.junit.AfterClass;
-import org.junit.BeforeClass;
 import org.junit.Test;
 import tui.ui.components.Page;
 
+import java.util.List;
+import java.util.Locale;
+
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 public class JsonParserNoDependencyTest {
 
-	@BeforeClass
-	public static void beforeClass() {
-		JsonParserNoDependency.ENABLED = true;
+	@Test
+	public void parseUnicodeEscape() {
+		assertEquals("é\u0001😀", JsonParserNoDependency.parseMap("{\"a\":\"\\u00e9\\u0001\\uD83D\\ude00\"}").getAttribute("a"));
 	}
 
-	@AfterClass
-	public static void afterClass() {
-		JsonParserNoDependency.ENABLED = false;
+	@Test
+	public void parseNumbers() {
+		final JsonMap map = JsonParserNoDependency.parseMap("{\"max\":9223372036854775807,\"big\":99999999999999999999,\"exp\":1e5}");
+
+		assertEquals(Long.MAX_VALUE, map.getLongAttribute("max"));
+		assertEquals(1e20, map.getDoubleAttribute("big"), 0.0);
+		assertEquals(1e5, map.getDoubleAttribute("exp"), 0.0);
+	}
+
+	@Test
+	public void invalidContents() {
+		final String tooDeep = "[".repeat(100_000);
+		for(String json : List.of("", " ", "{", "{\"a\"", "{\"a\":", "{\"a\":}", "{\"a\":\"x", "{\"a\":\"x\\", "{\"a\":\"\\u12\"}", "{\"a\":1-2}",
+				"{\"a\":nul}", "{\"a\":1e999}", "{\"a\":" + "9".repeat(1_000_000) + "}",
+				"{\"a\":1,}", "{\"a\":1} x", "[1 2]", "[1,]", "x", tooDeep, "{\"a\":" + tooDeep)) {
+			assertThrows(JsonException.class, () -> JsonParserNoDependency.parse(json));
+			assertThrows(JsonException.class, () -> JsonParserNoDependency.parseMap(json));
+		}
+	}
+
+	/**
+	 * What TUI writes must be valid, whatever the locale.
+	 */
+	@Test
+	public void writtenJsonIsValid() {
+		final Locale locale = Locale.getDefault();
+		try {
+			Locale.setDefault(Locale.FRANCE);
+			assertEquals("{\"tui_type\": \"empty\"}", new JsonMap("empty").toJson());
+			assertEquals("[1.5]", JsonParserNoDependency.parse("[1.5]").toJson());
+		} finally {
+			Locale.setDefault(locale);
+		}
 	}
 
 	@Test

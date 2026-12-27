@@ -6,15 +6,22 @@
 
 package tui.json;
 
+import java.math.BigDecimal;
+
 public class JsonParserNoDependency {
 
-	public static boolean ENABLED = false;
+	/** Prevents a malicious content from causing a {@link StackOverflowError}. */
+	private static final int MAX_DEPTH = 512;
+
+	/** Converting a very long number would be slow. */
+	private static final int MAX_NUMBER_LENGTH = 1000;
 
 	private final String m_json;
 	private int m_index = 0;
+	private int m_depth = 0;
 
 	private JsonParserNoDependency(String json) {
-		m_json = json.trim();
+		m_json = json;
 	}
 
 	private JsonObject parse() {
@@ -26,16 +33,18 @@ public class JsonParserNoDependency {
 		if(c == '[') {
 			return parseArray();
 		}
-		throw new RuntimeException("JSON not as expected");
+		throw buildException("'{' or '[' expected");
 	}
 
 	private JsonMap parseMap() {
 		JsonMap map = new JsonMap(null);
 		consume('{');
+		enter();
 		skipWhitespace();
 
 		if(peek() == '}') {
 			consume('}');
+			m_depth--;
 			return map;
 		}
 
@@ -54,6 +63,7 @@ public class JsonParserNoDependency {
 				break;
 			}
 		}
+		m_depth--;
 
 		final String type = map.getAttributeOrNull(JsonObject.KEY_TYPE);
 		if(type != null) {
@@ -67,10 +77,12 @@ public class JsonParserNoDependency {
 	private JsonArray parseArray() {
 		JsonArray list = new JsonArray();
 		consume('[');
+		enter();
 		skipWhitespace();
 
 		if(peek() == ']') {
 			consume(']');
+			m_depth--;
 			return list;
 		}
 
@@ -85,6 +97,7 @@ public class JsonParserNoDependency {
 				break;
 			}
 		}
+		m_depth--;
 
 		return list;
 	}
@@ -116,7 +129,7 @@ public class JsonParserNoDependency {
 			m_index += 4;
 			return new JsonNull();
 		}
-		throw new RuntimeException("null is not as expected");
+		throw buildException("null expected");
 	}
 
 	private JsonBoolean parseBoolean() {
@@ -128,7 +141,7 @@ public class JsonParserNoDependency {
 			m_index += 5;
 			return new JsonBoolean(false);
 		}
-		throw new RuntimeException("boolean is not as expected");
+		throw buildException("boolean expected");
 	}
 
 	private JsonString parseString() {
@@ -164,8 +177,11 @@ public class JsonParserNoDependency {
 				case 't':
 					sb.append('\t');
 					break;
+				case 'u':
+					sb.append(parseUnicode());
+					break;
 				default:
-					throw new RuntimeException("Escape character not as expected");
+					throw buildException("unknown escape character");
 				}
 			} else {
 				sb.append(c);
@@ -176,22 +192,52 @@ public class JsonParserNoDependency {
 		return new JsonString(sb.toString());
 	}
 
+	/**
+	 * Gives the character of an escape sequence like \\u00e9, the index being after the 'u'.
+	 */
+	private char parseUnicode() {
+		int code = 0;
+		for(int i = 0; i < 4; i++) {
+			final int digit = Character.digit(next(), 16);
+			if(digit < 0) {
+				throw buildException("4 hexadecimal digits expected");
+			}
+			code = code * 16 + digit;
+		}
+		return (char) code;
+	}
+
 	private JsonValue<?> parseNumber() {
 		int start = m_index;
 		while(m_index < m_json.length() && "-0123456789.eE".indexOf(m_json.charAt(m_index)) >= 0) {
 			m_index++;
 		}
 		String num = m_json.substring(start, m_index);
-		if(num.indexOf('.') >= 0) {
-			return new JsonDouble(Double.parseDouble(num));
+		if(num.length() > MAX_NUMBER_LENGTH) {
+			throw buildException("number too long");
 		}
-		return new JsonLong(Long.parseLong(num));
+		try {
+			final BigDecimal number = new BigDecimal(num);
+			if(num.matches("-?\\d+") && number.toBigInteger().bitLength() < Long.SIZE) {
+				return new JsonLong(number.longValue());
+			}
+			if(Double.isInfinite(number.doubleValue())) {
+				throw buildException("number too large");
+			}
+			return new JsonDouble(number.doubleValue());
+		} catch(NumberFormatException e) {
+			m_index = start;
+			throw buildException("value expected");
+		}
 	}
 
 	/**
 	 * Gives the current character. Where the index is pointing to.
 	 */
 	private char peek() {
+		if(m_index >= m_json.length()) {
+			throw buildException("unexpected end");
+		}
 		return m_json.charAt(m_index);
 	}
 
@@ -199,7 +245,9 @@ public class JsonParserNoDependency {
 	 * Gives the current character and moves the index to the next character.
 	 */
 	private char next() {
-		return m_json.charAt(m_index++);
+		final char result = peek();
+		m_index++;
+		return result;
 	}
 
 	private void skipWhitespace() {
@@ -210,7 +258,7 @@ public class JsonParserNoDependency {
 
 	private void consume(char expected) {
 		if(peek() != expected) {
-			throw new RuntimeException("Expected character: " + expected);
+			throw buildException("'" + expected + "' expected");
 		}
 		m_index++;
 	}
@@ -218,23 +266,50 @@ public class JsonParserNoDependency {
 	private char consume(char option1, char option2) {
 		char c = peek();
 		if(c != option1 && c != option2) {
-			throw new RuntimeException("Expected character: " + option1 + " or " + option2);
+			throw buildException("'" + option1 + "' or '" + option2 + "' expected");
 		}
 		m_index++;
 		return c;
 	}
 
-	public static JsonObject parse(String json) {
-		final JsonParserNoDependency parser = new JsonParserNoDependency(json);
-		return parser.parse();
+	private void enter() {
+		if(++m_depth > MAX_DEPTH) {
+			throw buildException("too many nested levels");
+		}
 	}
 
-	public static JsonMap parseMap(String json) {
-		if(ENABLED) {
-			final JsonParserNoDependency parser = new JsonParserNoDependency(json);
-			return parser.parseMap();
-		} else {
-			return JsonParser.parseMap(json);
+	private void checkEnd() {
+		skipWhitespace();
+		if(m_index < m_json.length()) {
+			throw buildException("end expected");
 		}
+	}
+
+	/**
+	 * The message must not include any part of the content, because it may be written in logs and the content may be confidential.
+	 */
+	private JsonException buildException(String problem) {
+		return new JsonException("Invalid JSON at character %d of %d: %s", m_index + 1, m_json.length(), problem);
+	}
+
+	/**
+	 * @throws JsonException if the content is not a valid array or map.
+	 */
+	public static JsonObject parse(String json) {
+		final JsonParserNoDependency parser = new JsonParserNoDependency(json);
+		final JsonObject result = parser.parse();
+		parser.checkEnd();
+		return result;
+	}
+
+	/**
+	 * @throws JsonException if the content is not a valid map.
+	 */
+	public static JsonMap parseMap(String json) {
+		final JsonParserNoDependency parser = new JsonParserNoDependency(json);
+		parser.skipWhitespace();
+		final JsonMap result = parser.parseMap();
+		parser.checkEnd();
+		return result;
 	}
 }
