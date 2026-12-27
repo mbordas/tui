@@ -69,11 +69,13 @@ import tui.ui.components.svg.defs.SVGMarker;
 import tui.ui.components.svg.defs.SVGPatternStripes;
 import tui.ui.components.svg.graph.DataSerie;
 import tui.ui.components.svg.graph.LineSerie;
+import tui.ui.components.svg.graph.PieChartBuilder;
 import tui.ui.components.svg.graph.StepLineSerie;
 import tui.ui.components.svg.graph.UIGraph;
 import tui.ui.style.Style;
 import tui.ui.style.StyleSet;
 import tui.utils.TestUtils;
+import tui.utils.TUIColors;
 
 import java.awt.*;
 import java.util.HashMap;
@@ -114,7 +116,8 @@ public class CodeParagraph extends Paragraph {
 		registerClassForColor(SVGIconSet.class);
 		registerClassForColor(SVG.class, SVGCircle.class, SVGComponent.class, SVGPath.class, SVGRectangle.class, SVGText.class,
 				CoordinateTransformation.class, DataSerie.class, LineSerie.class, StepLineSerie.class, UIGraph.class, SVGMarker.class,
-				SVGPatternStripes.class);
+				SVGPatternStripes.class, PieChartBuilder.class);
+		registerClassForColor(TUIColors.ColorHSL.class);
 		registerClassForColor(Style.class, StyleSet.class);
 		registerClassForColor(TestUtils.class, TClient.class, TTable.class, TSearch.class);
 		registerClassForColor(UIConfigurationException.class);

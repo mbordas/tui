@@ -1,4 +1,4 @@
-/* Copyright (c) 2024, Mathieu Bordas
+/* Copyright (c) 2026, Mathieu Bordas
 All rights reserved.
 
 Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
@@ -18,6 +18,8 @@ package tui.ui.components.svg;
 import tui.json.JsonMap;
 import tui.ui.components.svg.defs.SVGMarker;
 
+import java.util.Locale;
+
 public class SVGPath extends SVGComponent {
 
 	private StringBuilder m_drawing = new StringBuilder();
@@ -29,6 +31,13 @@ public class SVGPath extends SVGComponent {
 		m_drawing.append(String.format("M%d,%d", startX, startY));
 	}
 
+	/**
+	 * Same as {@link #SVGPath(long, long)}, for shapes that need to be more precise than one pixel.
+	 */
+	public SVGPath(double startX, double startY) {
+		m_drawing.append(String.format(Locale.US, "M%.2f,%.2f", startX, startY));
+	}
+
 	public SVGPath lineRelative(long x, long y) {
 		m_drawing.append(String.format(" l%d,%d", x, y));
 		return this;
@@ -36,6 +45,22 @@ public class SVGPath extends SVGComponent {
 
 	public SVGPath lineAbsolute(long x, long y) {
 		m_drawing.append(String.format(" L%d,%d", x, y));
+		return this;
+	}
+
+	public SVGPath lineAbsolute(double x, double y) {
+		m_drawing.append(String.format(Locale.US, " L%.2f,%.2f", x, y));
+		return this;
+	}
+
+	/**
+	 * Draws a circular arc from the current point to the given one.
+	 *
+	 * @param sweepFlag True to turn clockwise.
+	 */
+	public SVGPath arcAbsolute(double radius, boolean largeArcFlag, boolean sweepFlag, double x, double y) {
+		m_drawing.append(String.format(Locale.US, " A%.2f,%.2f,0,%d,%d,%.2f,%.2f", radius, radius, largeArcFlag ? 1 : 0,
+				sweepFlag ? 1 : 0, x, y));
 		return this;
 	}
 
