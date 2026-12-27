@@ -75,6 +75,7 @@ import tui.ui.components.svg.graph.BarChartBuilder;
 import tui.ui.components.svg.graph.LineChartBuilder;
 import tui.ui.components.svg.graph.LineSerie;
 import tui.ui.components.svg.graph.PieChartBuilder;
+import tui.ui.components.svg.graph.SankeyDiagramBuilder;
 import tui.ui.components.svg.graph.StepLineSerie;
 import tui.ui.components.svg.graph.UIGraph;
 import tui.ui.style.Style;
@@ -122,7 +123,8 @@ public class CodeParagraph extends Paragraph {
 		registerClassForColor(SVG.class, SVGCircle.class, SVGComponent.class, SVGPath.class, SVGRectangle.class, SVGText.class,
 				CoordinateTransformation.class, DataSerie.class, LineSerie.class, StepLineSerie.class, UIGraph.class, SVGMarker.class,
 				SVGPatternStripes.class, PieChartBuilder.class, LineChartBuilder.class,
-				AreaChartBuilder.class, BarChartBuilder.class, LineChartBuilder.Scale.class, Axis.class, SVGLine.class);
+				AreaChartBuilder.class, BarChartBuilder.class, SankeyDiagramBuilder.class,
+				LineChartBuilder.Scale.class, Axis.class, SVGLine.class);
 		registerClassForColor(TUIColors.ColorHSL.class);
 		registerClassForColor(Style.class, StyleSet.class);
 		registerClassForColor(TestUtils.class, TClient.class, TTable.class, TSearch.class);

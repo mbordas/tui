@@ -18,12 +18,14 @@ package tui.docs;
 import tui.ui.components.Page;
 import tui.ui.components.Section;
 import tui.ui.components.svg.SVGLine;
+import tui.ui.components.svg.SVGRectangle;
 import tui.ui.components.svg.SVGText;
 import tui.ui.components.svg.graph.AreaChartBuilder;
 import tui.ui.components.svg.graph.BarChartBuilder;
 import tui.ui.components.svg.graph.LineChartBuilder;
 import tui.ui.components.svg.graph.LineChartBuilder.Scale;
 import tui.ui.components.svg.graph.PieChartBuilder;
+import tui.ui.components.svg.graph.SankeyDiagramBuilder;
 import tui.utils.TUIColors.ColorHSL;
 
 import java.awt.*;
@@ -44,6 +46,7 @@ public class TUIDocsGraphs extends Page {
 		createLineChartSection(chapter);
 		createAreaChartSection(chapter);
 		createBarChartSection(chapter);
+		createSankeyDiagramSection(chapter);
 	}
 
 	private static void createPieChartSection(Section chapter) {
@@ -355,6 +358,55 @@ public class TUIDocsGraphs extends Page {
 		section.append(new BarChartBuilder()
 			.addSerie("Result", results)
 			.toSVG(700, 240));
+	}
+
+	private static void createSankeyDiagramSection(Section chapter) {
+		final Section section = chapter.createSubSection("Sankey diagram");
+		section.appendParagraph("The SankeyDiagramBuilder displays how quantities flow from left to right. You only give the flows, the nodes"
+				+ " are created and placed automatically.");
+		section.append(new CodeParagraph("""
+				new SankeyDiagramBuilder()
+					.addFlow("Salary", "Income", 3200.0)
+					.addFlow("Rent received", "Income", 600.0)
+					.addFlow("Income", "Taxes", 520.0)
+					.addFlow("Income", "Budget", 2680.0)
+					.addFlow("Income", "Savings", 600.0)
+					.addFlow("Budget", "Housing", 1150.0)
+					.addFlow("Budget", "Food", 680.0)
+					.addFlow("Budget", "Transport", 420.0)
+					.addFlow("Budget", "Leisure", 430.0)
+					.withValueFormatter(value -> String.format("%.0f EUR", value))
+					.withDrawing((svg, nodes) -> {
+						SVGRectangle taxes = nodes.get("Taxes");
+						svg.add(new SVGRectangle(taxes))
+							.withNoFillColor()
+							.withStrokeColor(Color.RED)
+							.withStrokeWidth(2);
+					})
+					.toSVG(700, 360);"""));
+		section.appendParagraph("Produces:");
+		section.append(new SankeyDiagramBuilder()
+			.addFlow("Salary", "Income", 3200.0)
+			.addFlow("Rent received", "Income", 600.0)
+			.addFlow("Income", "Taxes", 520.0)
+			.addFlow("Income", "Budget", 2680.0)
+			.addFlow("Income", "Savings", 600.0)
+			.addFlow("Budget", "Housing", 1150.0)
+			.addFlow("Budget", "Food", 680.0)
+			.addFlow("Budget", "Transport", 420.0)
+			.addFlow("Budget", "Leisure", 430.0)
+			.withValueFormatter(value -> String.format("%.0f EUR", value))
+			.withDrawing((svg, nodes) -> {
+				SVGRectangle taxes = nodes.get("Taxes");
+				svg.add(new SVGRectangle(taxes))
+					.withNoFillColor()
+					.withStrokeColor(Color.RED)
+					.withStrokeWidth(2);
+			})
+			.toSVG(700, 360));
+		section.appendParagraph("Move the mouse over a flow, or a node, to highlight it. There is no axis here: 'withDrawing' gives the"
+				+ " rectangle of each node, by label.");
+		section.appendParagraph("The value of a node is the largest of its input and its output. Flows must not make any loop.");
 	}
 
 	private static Map<Double, Double> toMonths(double... values) {

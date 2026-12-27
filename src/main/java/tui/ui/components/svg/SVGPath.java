@@ -64,6 +64,17 @@ public class SVGPath extends SVGComponent {
 		return this;
 	}
 
+	/**
+	 * Draws a cubic Bezier curve from the current point to (x,y).
+	 *
+	 * @param controlX1 Together with controlY1, gives the direction of the curve at its start.
+	 * @param controlX2 Together with controlY2, gives the direction of the curve at its end.
+	 */
+	public SVGPath curveAbsolute(double controlX1, double controlY1, double controlX2, double controlY2, double x, double y) {
+		m_drawing.append(String.format(Locale.US, " C%.2f,%.2f,%.2f,%.2f,%.2f,%.2f", controlX1, controlY1, controlX2, controlY2, x, y));
+		return this;
+	}
+
 	public SVGPath arcRelative(long rx, long ry, long rotation, boolean largeArcFlag, boolean sweepFlag, long x, long y) {
 		m_drawing.append(String.format(" a%d,%d,%d,%d,%d,%d,%d", rx, ry, rotation, largeArcFlag ? 1 : 0, sweepFlag ? 1 : 0, x, y));
 		return this;
