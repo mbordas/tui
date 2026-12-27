@@ -1,4 +1,4 @@
-/* Copyright (c) 2024, Mathieu Bordas
+/* Copyright (c) 2026, Mathieu Bordas
 All rights reserved.
 
 Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
@@ -17,7 +17,9 @@ package tui.ui.components.svg;
 
 import org.jetbrains.annotations.NotNull;
 import org.junit.Test;
+import org.openqa.selenium.StaleElementReferenceException;
 import org.openqa.selenium.WebElement;
+import org.openqa.selenium.support.ui.FluentWait;
 import tui.http.RequestReader;
 import tui.http.TUIBackend;
 import tui.test.Browser;
@@ -26,9 +28,8 @@ import tui.ui.components.Paragraph;
 import tui.ui.components.layout.Panel;
 
 import java.awt.*;
+import java.time.Duration;
 import java.util.Map;
-
-import static org.junit.Assert.assertEquals;
 
 public class ClickableSVGTest {
 
@@ -72,11 +73,16 @@ public class ClickableSVGTest {
 				browser.open(page.getSource());
 				final WebElement svgElement = browser.getSVGs().get(0);
 				browser.clickInElement(svgElement, whereToClick.x(), whereToClick.y());
-				Thread.sleep(10);
-				final WebElement paragraphElement = browser.getParagraphsWithText().get(0);
 
-				// We check that all the refresh cycle is correct by checking the new text displayed
-				assertEquals("Updated text, clicked area: " + parameterValue, paragraphElement.getText());
+				// We check that all the refresh cycle is correct by waiting for the new text. The paragraph is replaced during the refresh, so
+				// it may become stale while we are reading it.
+				final String expectedText = "Updated text, clicked area: " + parameterValue;
+				new FluentWait<>(browser)
+						.withTimeout(Duration.ofSeconds(5))
+						.pollingEvery(Duration.ofMillis(50))
+						.ignoring(StaleElementReferenceException.class)
+						.withMessage("Text not displayed: " + expectedText)
+						.until(b -> b.getParagraphsWithText().stream().anyMatch(paragraph -> expectedText.equals(paragraph.getText())));
 			}
 		} catch(Exception e) {
 			throw new RuntimeException(e);
