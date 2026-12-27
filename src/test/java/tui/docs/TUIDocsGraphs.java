@@ -19,6 +19,7 @@ import tui.ui.components.Page;
 import tui.ui.components.Section;
 import tui.ui.components.svg.SVGLine;
 import tui.ui.components.svg.SVGText;
+import tui.ui.components.svg.graph.AreaChartBuilder;
 import tui.ui.components.svg.graph.LineChartBuilder;
 import tui.ui.components.svg.graph.LineChartBuilder.Scale;
 import tui.ui.components.svg.graph.PieChartBuilder;
@@ -39,6 +40,7 @@ public class TUIDocsGraphs extends Page {
 
 		createPieChartSection(chapter);
 		createLineChartSection(chapter);
+		createAreaChartSection(chapter);
 	}
 
 	private static void createPieChartSection(Section chapter) {
@@ -210,6 +212,66 @@ public class TUIDocsGraphs extends Page {
 				.withYRange(Scale.LEFT, 0, 500)
 				.toSVG(700, 260));
 		section.appendParagraph("In your drawings, use Axis.toX_ms(time) to get the x of a time.");
+	}
+
+	private static void createAreaChartSection(Section chapter) {
+		final Section section = chapter.createSubSection("Area chart");
+		section.appendParagraph("The AreaChartBuilder stacks the values of many series. It is used like the LineChartBuilder, with a single"
+				+ " scale. The first serie is at the bottom.");
+		section.append(new CodeParagraph("""
+				new AreaChartBuilder()
+					.addSerie("Nuclear", nuclear)
+					.addSerie("Hydro", hydro)
+					.addSerie("Wind", wind)
+					.addSerie("Solar", solar)
+					.withZero()
+					.withYFormatter(y -> String.format("%.0f GW", y))
+					.withXFormatter(x -> String.format("%.0fh", x))
+					.withDrawing((svg, coordinates) -> {
+						long x_px = coordinates.getX_px(19.0);
+						long top_px = coordinates.getY_px(coordinates.getYRange().max());
+						long bottom_px = coordinates.getY_px(coordinates.getYRange().min());
+						svg.add(new SVGLine(x_px, top_px, x_px, bottom_px))
+							.withStrokeDashArray(6, 4);
+						svg.add(new SVGText(x_px + 6, top_px + 12, "Peak", SVGText.Anchor.START))
+							.withStrokeColor(null);
+					})
+					.toSVG(700, 320);"""));
+		section.appendParagraph("Produces:");
+
+		final Map<Double, Double> nuclear = new TreeMap<>();
+		final Map<Double, Double> hydro = new TreeMap<>();
+		final Map<Double, Double> wind = new TreeMap<>();
+		final Map<Double, Double> solar = new TreeMap<>();
+		for(double hour = 0.0; hour <= 24.0; hour++) {
+			nuclear.put(hour, 38.0 + 2.0 * Math.sin(hour / 4.0));
+			hydro.put(hour, 7.0 + 4.0 * Math.exp(-Math.pow((hour - 19.0) / 2.5, 2)) + 2.0 * Math.exp(-Math.pow((hour - 8.0) / 2.0, 2)));
+			wind.put(hour, 8.0 + 3.0 * Math.cos(hour / 5.0));
+			solar.put(hour, Math.max(0.0, 14.0 * Math.sin(Math.PI * (hour - 6.0) / 14.0)) * (hour > 6.0 && hour < 20.0 ? 1.0 : 0.0));
+		}
+		section.append(new AreaChartBuilder()
+			.addSerie("Nuclear", nuclear)
+			.addSerie("Hydro", hydro)
+			.addSerie("Wind", wind)
+			.addSerie("Solar", solar)
+			.withZero()
+			.withYFormatter(y -> String.format("%.0f GW", y))
+			.withXFormatter(x -> String.format("%.0fh", x))
+			.withDrawing((svg, coordinates) -> {
+				long x_px = coordinates.getX_px(19.0);
+				long top_px = coordinates.getY_px(coordinates.getYRange().max());
+				long bottom_px = coordinates.getY_px(coordinates.getYRange().min());
+				svg.add(new SVGLine(x_px, top_px, x_px, bottom_px))
+					.withStrokeDashArray(6, 4);
+				svg.add(new SVGText(x_px + 6, top_px + 12, "Peak", SVGText.Anchor.START))
+					.withStrokeColor(null);
+			})
+			.toSVG(700, 320));
+
+		section.appendParagraph("When there are many series, the tooltip also displays their sum. Use 'withTotalLabel' to change its label.");
+		section.appendParagraph("Without 'withZero', the y-axis starts close to the lowest value of the first serie: the changes are easier"
+				+ " to see, but the height of the first area is no longer proportional to its values.");
+		section.appendParagraph("Values must be positive. A missing value counts as zero in the stack.");
 	}
 
 	private static Map<Double, Double> toMonths(double... values) {

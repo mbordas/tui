@@ -221,11 +221,12 @@ public class PieChartBuilder {
 			svg.add(new SVGRectangle(x_px + LEGEND_PADDING_px, middleY_px - markSize_px / 2, markSize_px, markSize_px).withCornerRadius(3, 3))
 					.withStrokeColor(null)
 					.withFillColor(slice.color);
-			svg.add(ChartStyle.createText(x_px + labelOffset_px, middleY_px, ChartStyle.shorten(slice.label, labelWidth_px, fontSize_em), SVGText.Anchor.START,
-					fontSize_em, ChartStyle.TEXT_COLOR));
-			svg.add(ChartStyle.createText(percentX_px - percentWidth_px - LEGEND_COLUMN_SPACE_px, middleY_px, value, SVGText.Anchor.END, fontSize_em,
-					ChartStyle.TEXT_COLOR));
-			svg.add(ChartStyle.createText(percentX_px, middleY_px, percent, SVGText.Anchor.END, fontSize_em, ChartStyle.SECONDARY_TEXT_COLOR));
+			svg.add(ChartStyle.createText(x_px + labelOffset_px, middleY_px, ChartStyle.shorten(slice.label, labelWidth_px, fontSize_em),
+					SVGText.Anchor.START, fontSize_em, ChartStyle.TEXT_COLOR));
+			svg.add(ChartStyle.createText(percentX_px - percentWidth_px - LEGEND_COLUMN_SPACE_px, middleY_px, value,
+					SVGText.Anchor.END, fontSize_em, ChartStyle.TEXT_COLOR));
+			svg.add(ChartStyle.createText(percentX_px, middleY_px, percent, SVGText.Anchor.END, fontSize_em,
+					ChartStyle.SECONDARY_TEXT_COLOR));
 
 			final SVGRectangle row = new SVGRectangle(x_px, y_px, rowWidth_px, rowHeight_px).withCornerRadius(4, 4);
 			addHighlight(svg, slice, pie, row, String.format("%s: %s (%s)", slice.label, value, percent));
