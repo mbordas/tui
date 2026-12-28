@@ -282,7 +282,7 @@ public class BarChartBuilder extends XYChartBuilder<BarChartBuilder> {
 	/**
 	 * Only the corners at the end of the bar may be rounded, not the ones at its start.
 	 */
-	private static SVGPath createBar(double left_px, double width_px, double start_px, double end_px, boolean rounded) {
+	static SVGPath createBar(double left_px, double width_px, double start_px, double end_px, boolean rounded) {
 		final boolean isUp = end_px < start_px;
 		final double radius_px = rounded ? Math.min(CORNER_RADIUS_px, Math.min(width_px / 2, Math.abs(start_px - end_px))) : 0.0;
 		final double beforeEnd_px = isUp ? end_px + radius_px : end_px - radius_px;

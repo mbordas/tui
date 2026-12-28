@@ -22,6 +22,7 @@ import tui.ui.components.svg.SVGRectangle;
 import tui.ui.components.svg.SVGText;
 import tui.ui.components.svg.graph.AreaChartBuilder;
 import tui.ui.components.svg.graph.BarChartBuilder;
+import tui.ui.components.svg.graph.HistogramBuilder;
 import tui.ui.components.svg.graph.LineChartBuilder;
 import tui.ui.components.svg.graph.LineChartBuilder.Scale;
 import tui.ui.components.svg.graph.PieChartBuilder;
@@ -32,8 +33,11 @@ import tui.utils.TUIColors.ColorHSL;
 import java.awt.*;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.TreeMap;
+import java.util.stream.Stream;
 
 public class TUIDocsGraphs extends Page {
 
@@ -49,6 +53,7 @@ public class TUIDocsGraphs extends Page {
 		createBarChartSection(chapter);
 		createSankeyDiagramSection(chapter);
 		createTreeMapSection(chapter);
+		createHistogramSection(chapter);
 	}
 
 	private static void createPieChartSection(Section chapter) {
@@ -447,6 +452,104 @@ public class TUIDocsGraphs extends Page {
 				+ " only written in the tiles that are large enough.");
 		section.appendParagraph("The titles take some space in the groups: areas can be accurately compared inside a group, but only"
 				+ " approximately between groups.");
+	}
+
+	private static void createHistogramSection(Section chapter) {
+		final Section section = chapter.createSubSection("Histogram");
+		section.appendParagraph("The HistogramBuilder counts values by intervals of the same width, the bins. Give it the raw values: a readable"
+				+ " width is chosen automatically. Use 'withBinWidth' or 'withNbBins' to set it."
+				+ " 'withXFormatter' writes the numbers of the axis, and 'withBinFormatter' both bounds of the hovered bin.");
+		section.append(new CodeParagraph("""
+				Random random = new Random(3);
+				List<Double> durations_ms = Stream.generate(() -> 120 + 25 * random.nextGaussian()).limit(400).toList();
+
+				new HistogramBuilder("Requests", durations_ms)
+					.withXFormatter(x -> String.format("%.0f ms", x))
+					.withBinFormatter((start, end) -> String.format("%.0f to %.0f ms", start, end))
+					.toSVG(700, 280);"""));
+		section.appendParagraph("Produces:");
+		Random random = new Random(3);
+		List<Double> durations_ms = Stream.generate(() -> 120 + 25 * random.nextGaussian()).limit(400).toList();
+		section.append(new HistogramBuilder("Requests", durations_ms)
+			.withXFormatter(x -> String.format("%.0f ms", x))
+			.withBinFormatter((start, end) -> String.format("%.0f to %.0f ms", start, end))
+			.toSVG(700, 280));
+
+		final Section stacked = section.createSubSection("Stacked series");
+		stacked.appendParagraph("Use 'addSerie' to add other values: they are counted with the same bins, and their bars are stacked. The total"
+				+ " of each bin is displayed when hovering.");
+		stacked.append(new CodeParagraph("""
+				Random generator = new Random(5);
+				List<Double> fromCache_ms = Stream.generate(() -> 70 + 15 * generator.nextGaussian()).limit(250).toList();
+				List<Double> fromDatabase_ms = Stream.generate(() -> 120 + 25 * generator.nextGaussian()).limit(400).toList();
+				List<Double> failed_ms = Stream.generate(() -> 160 + 20 * generator.nextGaussian()).limit(60).toList();
+
+				new HistogramBuilder("From cache", fromCache_ms)
+					.addSerie("From database", fromDatabase_ms)
+					.addSerie("Failed", failed_ms)
+					.withTotalLabel("All requests")
+					.withXFormatter(x -> String.format("%.0f ms", x))
+					.withBinFormatter((start, end) -> String.format("%.0f to %.0f ms", start, end))
+					.toSVG(700, 320);"""));
+		stacked.appendParagraph("Produces:");
+		Random generator = new Random(5);
+		List<Double> fromCache_ms = Stream.generate(() -> 70 + 15 * generator.nextGaussian()).limit(250).toList();
+		List<Double> fromDatabase_ms = Stream.generate(() -> 120 + 25 * generator.nextGaussian()).limit(400).toList();
+		List<Double> failed_ms = Stream.generate(() -> 160 + 20 * generator.nextGaussian()).limit(60).toList();
+		stacked.append(new HistogramBuilder("From cache", fromCache_ms)
+			.addSerie("From database", fromDatabase_ms)
+			.addSerie("Failed", failed_ms)
+			.withTotalLabel("All requests")
+			.withXFormatter(x -> String.format("%.0f ms", x))
+			.withBinFormatter((start, end) -> String.format("%.0f to %.0f ms", start, end))
+			.toSVG(700, 320));
+
+		final Section curves = section.createSubSection("Curves over the bars");
+		curves.appendParagraph("Curves are drawn either on the same scale as the bars, or on a second one with its axis on the right. When"
+				+ " hovering, their value is read at the center of the bin.");
+		curves.append(new CodeParagraph("""
+				Map<Double, Double> model = new TreeMap<>();
+				for(double x = 40; x <= 220; x += 2) {
+					double density = Math.exp(-Math.pow((x - 120) / 25, 2) / 2) / (25 * Math.sqrt(2 * Math.PI));
+					model.put(x, density * 400 * 10); // Number of values and width of the bins
+				}
+				Map<Double, Double> cumulative = new TreeMap<>();
+				for(double x = 40; x <= 220; x += 10) {
+					double end = x;
+					cumulative.put(x, 100.0 * durations_ms.stream().filter(value -> value < end).count() / 400);
+				}
+
+				new HistogramBuilder("Requests", durations_ms)
+					.withBinWidth(10)
+					.addCurve("Normal distribution", model)
+					.addCurve("Cumulative", cumulative, Scale.RIGHT)
+					.withYRange(Scale.RIGHT, 0, 100)
+					.withXFormatter(x -> String.format("%.0f ms", x))
+					.withYFormatter(Scale.LEFT, y -> String.format("%.0f", y))
+					.withYFormatter(Scale.RIGHT, y -> String.format("%.0f %%", y))
+					.toSVG(700, 320);"""));
+		curves.appendParagraph("Produces:");
+		Map<Double, Double> model = new TreeMap<>();
+		for(double x = 40; x <= 220; x += 2) {
+			double density = Math.exp(-Math.pow((x - 120) / 25, 2) / 2) / (25 * Math.sqrt(2 * Math.PI));
+			model.put(x, density * 400 * 10); // Number of values and width of the bins
+		}
+		Map<Double, Double> cumulative = new TreeMap<>();
+		for(double x = 40; x <= 220; x += 10) {
+			double end = x;
+			cumulative.put(x, 100.0 * durations_ms.stream().filter(value -> value < end).count() / 400);
+		}
+		curves.append(new HistogramBuilder("Requests", durations_ms)
+			.withBinWidth(10)
+			.addCurve("Normal distribution", model)
+			.addCurve("Cumulative", cumulative, Scale.RIGHT)
+			.withYRange(Scale.RIGHT, 0, 100)
+			.withXFormatter(x -> String.format("%.0f ms", x))
+			.withYFormatter(Scale.LEFT, y -> String.format("%.0f", y))
+			.withYFormatter(Scale.RIGHT, y -> String.format("%.0f %%", y))
+			.toSVG(700, 320));
+		curves.appendParagraph("The left axis always contains 0. Use 'withZero' or 'withYRange' for the right one, and 'withDrawing' to add any"
+				+ " SVG component.");
 	}
 
 	private static Map<Double, Double> toMonths(double... values) {

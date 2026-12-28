@@ -89,6 +89,12 @@ abstract class XYChartBuilder<B extends XYChartBuilder<B>> {
 	private record Drawing(Scale scale, BiConsumer<SVG, CoordinateTransformation> drawer) {
 	}
 
+	/**
+	 * @param color Null for the total.
+	 */
+	private record TooltipRow(String label, String value, ColorHSL color) {
+	}
+
 	private record Plot(int left_px, int top_px, int width_px, int height_px) {
 		int right_px() {
 			return left_px + width_px;
@@ -105,8 +111,8 @@ abstract class XYChartBuilder<B extends XYChartBuilder<B>> {
 	final Map<Scale, Range> m_yRanges = new EnumMap<>(Scale.class);
 	final Set<Scale> m_scalesWithZero = EnumSet.noneOf(Scale.class);
 	private boolean m_hovering = true;
-	private ColorHSL m_paletteStart = ChartStyle.DEFAULT_PALETTE_START;
-	private ColorHSL m_paletteEnd = ChartStyle.DEFAULT_PALETTE_END;
+	ColorHSL m_paletteStart = ChartStyle.DEFAULT_PALETTE_START;
+	ColorHSL m_paletteEnd = ChartStyle.DEFAULT_PALETTE_END;
 	private Map<String, ColorHSL> m_colors = Map.of();
 
 	abstract B self();
@@ -144,6 +150,31 @@ abstract class XYChartBuilder<B extends XYChartBuilder<B>> {
 	 */
 	double getBandWidth() {
 		return 0.0;
+	}
+
+	/**
+	 * The abscissas where the values can be read with the mouse, in ascending order.
+	 */
+	Collection<Double> getHoveredX() {
+		final TreeSet<Double> result = new TreeSet<>();
+		m_series.forEach(serie -> serie.points.forEach((x, y) -> {
+			if(y != null) {
+				result.add(x);
+			}
+		}));
+		return result;
+	}
+
+	/**
+	 * @return The value of the serie to display when hovering, or null if there is none for this x.
+	 */
+	Double getHoveredY(Serie serie, double x) {
+		return serie.points.get(x);
+	}
+
+	/** True if a point shows the hovered value of this serie. */
+	boolean isPointHighlighted(Serie serie) {
+		return getBandWidth() == 0.0;
 	}
 
 	void checkPoint(String label, double x, Double y) {
@@ -390,12 +421,7 @@ abstract class XYChartBuilder<B extends XYChartBuilder<B>> {
 			return;
 		}
 		final CoordinateTransformation coordinates = series.get(0).coordinates; // x is the same for both scales
-		final TreeSet<Double> allX = new TreeSet<>();
-		series.forEach(serie -> serie.serie.points.forEach((x, y) -> {
-			if(y != null) {
-				allX.add(x);
-			}
-		}));
+		final Collection<Double> allX = getHoveredX();
 		final List<Double> hoveredX = new ArrayList<>();
 		for(double x : allX) {
 			if(hoveredX.isEmpty() || coordinates.getPreciseX_px(x)
@@ -447,44 +473,49 @@ abstract class XYChartBuilder<B extends XYChartBuilder<B>> {
 				: formatNumber(y);
 	}
 
-	/** The order of the series in the tooltip. */
+	/** The order of the series in the tooltip. The ones that are part of the total must be first. */
 	List<ColoredSerie> sortForTooltip(List<ColoredSerie> series) {
 		return series;
 	}
 
 	/**
-	 * @return The label of the sum of all the values, or null if it must not be displayed in the tooltip.
+	 * @return The label of the sum of the values, or null if it must not be displayed in the tooltip.
 	 */
 	String getTotalLabel() {
 		return null;
 	}
 
+	boolean isInTotal(Serie serie) {
+		return true;
+	}
+
 	private SVGGroup createTooltip(List<ColoredSerie> series, double x, String title, Plot plot, int width_px,
 			int distance_px) {
 		final List<ColoredSerie> displayed = sortForTooltip(series).stream()
-				.filter(serie -> serie.serie.points.get(x) != null).toList();
-		final List<String> labels = new ArrayList<>();
-		final List<String> values = new ArrayList<>();
+				.filter(serie -> getHoveredY(serie.serie, x) != null).toList();
+		final List<TooltipRow> rows = new ArrayList<>();
 		final int maxLabelWidth_px = width_px / 3;
 		int contentWidth_px = ChartStyle.estimateWidth_px(title, TOOLTIP_FONT_SIZE_em);
 		for(ColoredSerie serie : displayed) {
-			labels.add(ChartStyle.shorten(serie.serie.label, maxLabelWidth_px, TOOLTIP_FONT_SIZE_em));
-			values.add(formatY(serie.serie.scale, serie.serie.points.get(x)));
+			rows.add(new TooltipRow(ChartStyle.shorten(serie.serie.label, maxLabelWidth_px, TOOLTIP_FONT_SIZE_em),
+					formatY(serie.serie.scale, getHoveredY(serie.serie, x)), serie.color));
 		}
 		final String totalLabel = getTotalLabel();
 		if(totalLabel != null) {
-			labels.add(ChartStyle.shorten(totalLabel, maxLabelWidth_px, TOOLTIP_FONT_SIZE_em));
-			values.add(formatY(Scale.LEFT, displayed.stream().mapToDouble(serie -> serie.serie.points.get(x)).sum()));
+			final List<Double> summed = displayed.stream().filter(serie -> isInTotal(serie.serie))
+					.map(serie -> getHoveredY(serie.serie, x)).toList();
+			rows.add(summed.size(), new TooltipRow(ChartStyle.shorten(totalLabel, maxLabelWidth_px, TOOLTIP_FONT_SIZE_em),
+					formatY(Scale.LEFT, summed.stream().mapToDouble(Double::doubleValue).sum()), null));
 		}
-		for(int i = 0; i < labels.size(); i++) {
+		for(TooltipRow row : rows) {
 			contentWidth_px = Math.max(contentWidth_px, LEGEND_MARK_WIDTH_px + MARK_LABEL_SPACE_px + LEGEND_SPACE_px
-					+ ChartStyle.estimateWidth_px(labels.get(i), TOOLTIP_FONT_SIZE_em)
-					+ ChartStyle.estimateWidth_px(values.get(i), TOOLTIP_FONT_SIZE_em));
+					+ ChartStyle.estimateWidth_px(row.label, TOOLTIP_FONT_SIZE_em)
+					+ ChartStyle.estimateWidth_px(row.value, TOOLTIP_FONT_SIZE_em));
 		}
 
 		final long x_px = Math.round(displayed.get(0).coordinates.getPreciseX_px(x));
 		final int boxWidth_px = contentWidth_px + 2 * TOOLTIP_PADDING_px;
-		final int boxHeight_px = (labels.size() + 1) * TOOLTIP_ROW_HEIGHT_px + TOOLTIP_PADDING_px;
+		final int boxHeight_px = (rows.size() + 1) * TOOLTIP_ROW_HEIGHT_px + TOOLTIP_PADDING_px;
 		final boolean fitsOnRight = x_px + distance_px + boxWidth_px <= width_px;
 		final long boxX_px = fitsOnRight ? x_px + distance_px : Math.max(0, x_px - distance_px - boxWidth_px);
 
@@ -492,8 +523,9 @@ abstract class XYChartBuilder<B extends XYChartBuilder<B>> {
 		if(getBandWidth() == 0.0) {
 			result.add(new SVGLine(x_px, plot.top_px, x_px, plot.bottom_px())).withStrokeColor(ChartStyle.SECONDARY_TEXT_COLOR)
 					.withStrokeDashArray(3, 3);
-			displayed.forEach(serie -> result.add(createPoint(serie, x, getDrawnY(serie.serie, x))));
 		}
+		displayed.stream().filter(serie -> isPointHighlighted(serie.serie))
+				.forEach(serie -> result.add(createPoint(serie, x, getDrawnY(serie.serie, x))));
 		result.add(new SVGRectangle(boxX_px, plot.top_px, boxWidth_px, boxHeight_px).withCornerRadius(4, 4))
 				.withFillColor(Color.WHITE).withFillOpacity(0.95)
 				.withStrokeColor(ChartStyle.GRID_COLOR);
@@ -502,18 +534,18 @@ abstract class XYChartBuilder<B extends XYChartBuilder<B>> {
 		final long left_px = boxX_px + TOOLTIP_PADDING_px;
 		result.add(ChartStyle.createText(left_px, y_px, title, SVGText.Anchor.START, TOOLTIP_FONT_SIZE_em,
 				ChartStyle.SECONDARY_TEXT_COLOR));
-		for(int i = 0; i < labels.size(); i++) {
+		for(TooltipRow row : rows) {
 			y_px += TOOLTIP_ROW_HEIGHT_px;
-			if(i < displayed.size()) {
+			if(row.color != null) {
 				result.add(new SVGRectangle(left_px, y_px - LEGEND_MARK_HEIGHT_px / 2, LEGEND_MARK_WIDTH_px, LEGEND_MARK_HEIGHT_px)
-						.withCornerRadius(2, 2)).withStrokeColor(null).withFillColor(displayed.get(i).color);
+						.withCornerRadius(2, 2)).withStrokeColor(null).withFillColor(row.color);
 			} else { // Total
 				final int lineY_px = y_px - TOOLTIP_ROW_HEIGHT_px / 2;
 				result.add(new SVGLine(left_px, lineY_px, left_px + contentWidth_px, lineY_px)).withStrokeColor(ChartStyle.GRID_COLOR);
 			}
-			result.add(ChartStyle.createText(left_px + LEGEND_MARK_WIDTH_px + MARK_LABEL_SPACE_px, y_px, labels.get(i),
+			result.add(ChartStyle.createText(left_px + LEGEND_MARK_WIDTH_px + MARK_LABEL_SPACE_px, y_px, row.label,
 					SVGText.Anchor.START, TOOLTIP_FONT_SIZE_em, ChartStyle.TEXT_COLOR));
-			result.add(ChartStyle.createText(boxX_px + boxWidth_px - TOOLTIP_PADDING_px, y_px, values.get(i), SVGText.Anchor.END,
+			result.add(ChartStyle.createText(boxX_px + boxWidth_px - TOOLTIP_PADDING_px, y_px, row.value, SVGText.Anchor.END,
 					TOOLTIP_FONT_SIZE_em, ChartStyle.TEXT_COLOR));
 		}
 		return result;

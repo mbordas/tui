@@ -22,6 +22,7 @@ import tui.ui.components.svg.CoordinateTransformation.Range;
 import tui.ui.components.svg.SVG;
 import tui.ui.components.svg.SVGPath;
 
+import java.awt.*;
 import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
@@ -119,7 +120,11 @@ public class LineChartBuilder extends ContinuousXYChartBuilder<LineChartBuilder>
 		series.forEach(serie -> drawCurve(svg, serie));
 	}
 
-	private static void drawCurve(SVG svg, ColoredSerie serie) {
+	static void drawCurve(SVG svg, ColoredSerie serie) {
+		drawCurve(svg, serie, serie.color().toRGB(), LINE_WIDTH_px);
+	}
+
+	static void drawCurve(SVG svg, ColoredSerie serie, Color color, int lineWidth_px) {
 		SVGPath path = null;
 		Map.Entry<Double, Double> start = null;
 		for(Map.Entry<Double, Double> point : serie.serie().points().entrySet()) {
@@ -138,8 +143,8 @@ public class LineChartBuilder extends ContinuousXYChartBuilder<LineChartBuilder>
 					path = new SVGPath(serie.coordinates().getPreciseX_px(start.getKey()),
 							serie.coordinates().getPreciseY_px(start.getValue()));
 					svg.add(path).withNoFillColor()
-							.withStrokeColor(serie.color().toRGB())
-							.withStrokeWidth(LINE_WIDTH_px);
+							.withStrokeColor(color)
+							.withStrokeWidth(lineWidth_px);
 				}
 				path.lineAbsolute(x_px, y_px);
 			}
