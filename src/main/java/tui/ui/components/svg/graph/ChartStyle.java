@@ -38,9 +38,6 @@ final class ChartStyle {
 	static final Color SECONDARY_TEXT_COLOR = new Color(110, 110, 110);
 	static final Color GRID_COLOR = new Color(230, 230, 230);
 
-	private static final int DEFAULT_FONT_SIZE_px = 16;
-	private static final double AVERAGE_CHARACTER_WIDTH_em = 0.56;
-
 	private static final float TOOLTIP_FONT_SIZE_em = 0.8f;
 	private static final int TOOLTIP_ROW_HEIGHT_px = 16;
 	private static final int TOOLTIP_PADDING_px = 8;
@@ -93,16 +90,11 @@ final class ChartStyle {
 				TOOLTIP_FONT_SIZE_em, TEXT_COLOR));
 	}
 
-	/** The real width is only known by the browser. */
 	static int estimateWidth_px(String text, float fontSize_em) {
-		return (int) Math.ceil(text.length() * AVERAGE_CHARACTER_WIDTH_em * fontSize_em * DEFAULT_FONT_SIZE_px);
+		return SVGText.estimateWidth_px(text, fontSize_em);
 	}
 
 	static String shorten(String label, int maxWidth_px, float fontSize_em) {
-		if(estimateWidth_px(label, fontSize_em) <= maxWidth_px) {
-			return label;
-		}
-		final int maxLength = (int) (maxWidth_px / (AVERAGE_CHARACTER_WIDTH_em * fontSize_em * DEFAULT_FONT_SIZE_px));
-		return label.substring(0, Math.min(label.length(), Math.max(0, maxLength - 1))).stripTrailing() + "\u2026";
+		return SVGText.shorten(label, maxWidth_px, fontSize_em);
 	}
 }

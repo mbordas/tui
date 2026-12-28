@@ -55,6 +55,7 @@ public class TUIDocumentation {
 		m_components.add(new TUIDocsTablePicker());
 		m_components.add(new TUIDocsSVGs());
 		m_components.add(new TUIDocsGraphs());
+		m_components.add(new TUIDocsDiagrams());
 
 		m_styles.add(new TUIDocsStyle());
 	}

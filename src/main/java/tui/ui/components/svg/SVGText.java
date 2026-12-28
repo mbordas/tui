@@ -1,4 +1,4 @@
-/* Copyright (c) 2024, Mathieu Bordas
+/* Copyright (c) 2026, Mathieu Bordas
 All rights reserved.
 
 Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
@@ -25,6 +25,9 @@ public class SVGText extends SVGComponent {
 
 	public enum DominantBaseline {AUTO, MIDDLE, HANGING}
 
+	private static final int DEFAULT_FONT_SIZE_px = 16;
+	private static final double AVERAGE_CHARACTER_WIDTH_em = 0.56;
+
 	private long m_x;
 	private long m_y;
 	private String m_text;
@@ -49,6 +52,24 @@ public class SVGText extends SVGComponent {
 
 	public SVGText(SVGPoint anchor, String text, Anchor anchorAlignment, DominantBaseline baseline) {
 		this(anchor.x(), anchor.y(), text, anchorAlignment, baseline);
+	}
+
+	/**
+	 * Gives an approximation, because the real width is only known by the browser.
+	 */
+	public static int estimateWidth_px(String text, float fontSize_em) {
+		return (int) Math.ceil(text.length() * AVERAGE_CHARACTER_WIDTH_em * fontSize_em * DEFAULT_FONT_SIZE_px);
+	}
+
+	/**
+	 * @return The same text if it fits in the given width, otherwise its start with an ellipsis.
+	 */
+	public static String shorten(String text, int maxWidth_px, float fontSize_em) {
+		if(estimateWidth_px(text, fontSize_em) <= maxWidth_px) {
+			return text;
+		}
+		final int maxLength = (int) (maxWidth_px / (AVERAGE_CHARACTER_WIDTH_em * fontSize_em * DEFAULT_FONT_SIZE_px));
+		return text.substring(0, Math.min(text.length(), Math.max(0, maxLength - 1))).stripTrailing() + "\u2026";
 	}
 
 	public SVGText withFontSize_em(float size_em) {
