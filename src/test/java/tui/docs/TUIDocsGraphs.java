@@ -26,6 +26,7 @@ import tui.ui.components.svg.graph.LineChartBuilder;
 import tui.ui.components.svg.graph.LineChartBuilder.Scale;
 import tui.ui.components.svg.graph.PieChartBuilder;
 import tui.ui.components.svg.graph.SankeyDiagramBuilder;
+import tui.ui.components.svg.graph.TreeMapBuilder;
 import tui.utils.TUIColors.ColorHSL;
 
 import java.awt.*;
@@ -47,6 +48,7 @@ public class TUIDocsGraphs extends Page {
 		createAreaChartSection(chapter);
 		createBarChartSection(chapter);
 		createSankeyDiagramSection(chapter);
+		createTreeMapSection(chapter);
 	}
 
 	private static void createPieChartSection(Section chapter) {
@@ -407,6 +409,44 @@ public class TUIDocsGraphs extends Page {
 		section.appendParagraph("Move the mouse over a flow, or a node, to highlight it. There is no axis here: 'withDrawing' gives the"
 				+ " rectangle of each node, by label.");
 		section.appendParagraph("The value of a node is the largest of its input and its output. Flows must not make any loop.");
+	}
+
+	private static void createTreeMapSection(Section chapter) {
+		final Section section = chapter.createSubSection("Tree map");
+		section.appendParagraph("The TreeMapBuilder displays values as tiles, whose area is proportional to the value. Use 'addGroup' to put"
+				+ " tiles together, or 'addValues' for tiles that are not in a group.");
+		section.append(new CodeParagraph("""
+				new TreeMapBuilder()
+					.addGroup("Media", Map.of("Videos", 184.0, "Photos", 96.0, "Music", 41.0))
+					.addGroup("Projects", Map.of("Sources", 22.0, "Builds", 74.0, "Archives", 35.0))
+					.addGroup("System", Map.of("Applications", 58.0, "Cache", 27.0, "Logs", 9.0, "Fonts", 3.0))
+					.addValues(Map.of("Free space", 63.0))
+					.withColors(Map.of("Free space", new ColorHSL(0, 0, 85)))
+					.withValueFormatter(value -> String.format("%.0f GB", value))
+					.withDrawing((svg, tiles) -> {
+						SVGRectangle builds = tiles.get("Projects", "Builds");
+						svg.add(new SVGText(builds.getCenter(), "To clean", SVGText.Anchor.MIDDLE, SVGText.DominantBaseline.MIDDLE))
+							.withStrokeColor(null);
+					})
+					.toSVG(700, 360);"""));
+		section.appendParagraph("Produces:");
+		section.append(new TreeMapBuilder()
+			.addGroup("Media", Map.of("Videos", 184.0, "Photos", 96.0, "Music", 41.0))
+			.addGroup("Projects", Map.of("Sources", 22.0, "Builds", 74.0, "Archives", 35.0))
+			.addGroup("System", Map.of("Applications", 58.0, "Cache", 27.0, "Logs", 9.0, "Fonts", 3.0))
+			.addValues(Map.of("Free space", 63.0))
+			.withColors(Map.of("Free space", new ColorHSL(0, 0, 85)))
+			.withValueFormatter(value -> String.format("%.0f GB", value))
+			.withDrawing((svg, tiles) -> {
+				SVGRectangle builds = tiles.get("Projects", "Builds");
+				svg.add(new SVGText(builds.getCenter(), "To clean", SVGText.Anchor.MIDDLE, SVGText.DominantBaseline.MIDDLE))
+					.withStrokeColor(null);
+			})
+			.toSVG(700, 360));
+		section.appendParagraph("Move the mouse over a tile, or the title of a group, to read its value and its part of the total. Labels are"
+				+ " only written in the tiles that are large enough.");
+		section.appendParagraph("The titles take some space in the groups: areas can be accurately compared inside a group, but only"
+				+ " approximately between groups.");
 	}
 
 	private static Map<Double, Double> toMonths(double... values) {

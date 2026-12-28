@@ -25,7 +25,6 @@ import tui.ui.components.svg.SVGRectangle;
 import tui.ui.components.svg.SVGText;
 import tui.utils.TUIColors.ColorHSL;
 
-import java.awt.*;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -59,8 +58,6 @@ public class SankeyDiagramBuilder {
 	private static final float FONT_SIZE_em = 0.8f;
 	private static final int LABEL_OFFSET_px = 6;
 	private static final int LABEL_HEIGHT_px = 16;
-	private static final int TOOLTIP_PADDING_px = 8;
-	private static final int TOOLTIP_DISTANCE_px = 6;
 
 	private static final int NB_LAYOUT_ITERATIONS = 32;
 
@@ -464,7 +461,8 @@ public class SankeyDiagramBuilder {
 			final SVGGroup highlight = new SVGGroup();
 			highlight.add(drawFlow(flow, geometry, colors, HIGHLIGHTED_FLOW_OPACITY));
 			highlight.add(labels.get(flow.key.source)); // Otherwise it would be hidden by the highlighted flow
-			addTooltip(highlight, middleX_px, topY_px, flow.key.source + " \u2192 " + flow.key.target, flow.value, width_px);
+			ChartStyle.addTooltip(highlight, middleX_px, topY_px, flow.key.source + " \u2192 " + flow.key.target,
+					m_valueFormatter.apply(flow.value), width_px);
 			svg.addHoveringZone(createFlowPath(flow, geometry).setTransparent(), highlight);
 		}
 
@@ -474,34 +472,13 @@ public class SankeyDiagramBuilder {
 					.filter(flow -> node.label.equals(flow.key.source) || node.label.equals(flow.key.target)).toList();
 			flows.forEach(flow -> highlight.add(drawFlow(flow, geometry, colors, HIGHLIGHTED_FLOW_OPACITY)));
 			flows.stream().map(flow -> flow.key.source).distinct().forEach(source -> highlight.add(labels.get(source)));
-			addTooltip(highlight, geometry.getX_px(node) + NODE_WIDTH_px / 2.0, node.y_px, node.label, node.value, width_px);
+			ChartStyle.addTooltip(highlight, geometry.getX_px(node) + NODE_WIDTH_px / 2.0, node.y_px, node.label,
+					m_valueFormatter.apply(node.value), width_px);
 
 			final long height_px = Math.max(MIN_HOVERING_HEIGHT_px, Math.round(node.height_px));
 			final SVGRectangle area = new SVGRectangle(Math.round(geometry.getX_px(node)), Math.round(node.center_px() - height_px / 2.0),
 					NODE_WIDTH_px, height_px);
 			svg.addHoveringZone(area.setTransparent(), highlight);
 		}
-	}
-
-	/**
-	 * Draws the tooltip above the given point, or below if there is not enough space.
-	 */
-	private void addTooltip(SVGGroup group, double centerX_px, double y_px, String title, double value, int width_px) {
-		final String text = m_valueFormatter.apply(value);
-		final int boxWidth_px = 2 * TOOLTIP_PADDING_px
-				+ Math.max(ChartStyle.estimateWidth_px(title, FONT_SIZE_em), ChartStyle.estimateWidth_px(text, FONT_SIZE_em));
-		final int boxHeight_px = 2 * LABEL_HEIGHT_px + TOOLTIP_PADDING_px;
-		final long boxX_px = Math.max(0, Math.min(width_px - boxWidth_px, Math.round(centerX_px - boxWidth_px / 2.0)));
-		final long aboveY_px = Math.round(y_px) - TOOLTIP_DISTANCE_px - boxHeight_px;
-		final long boxY_px = aboveY_px >= 0 ? aboveY_px : Math.round(y_px) + TOOLTIP_DISTANCE_px;
-
-		group.add(new SVGRectangle(boxX_px, boxY_px, boxWidth_px, boxHeight_px).withCornerRadius(4, 4))
-				.withFillColor(Color.WHITE).withFillOpacity(0.95)
-				.withStrokeColor(ChartStyle.GRID_COLOR);
-		final long firstRowY_px = boxY_px + TOOLTIP_PADDING_px / 2 + LABEL_HEIGHT_px / 2;
-		group.add(ChartStyle.createText(boxX_px + TOOLTIP_PADDING_px, firstRowY_px, title, SVGText.Anchor.START, FONT_SIZE_em,
-				ChartStyle.SECONDARY_TEXT_COLOR));
-		group.add(ChartStyle.createText(boxX_px + TOOLTIP_PADDING_px, firstRowY_px + LABEL_HEIGHT_px, text, SVGText.Anchor.START,
-				FONT_SIZE_em, ChartStyle.TEXT_COLOR));
 	}
 }

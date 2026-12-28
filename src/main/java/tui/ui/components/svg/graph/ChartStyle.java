@@ -16,6 +16,8 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 package tui.ui.components.svg.graph;
 
 import tui.ui.components.svg.SVGComponent;
+import tui.ui.components.svg.SVGGroup;
+import tui.ui.components.svg.SVGRectangle;
 import tui.ui.components.svg.SVGText;
 import tui.utils.TUIColors;
 import tui.utils.TUIColors.ColorHSL;
@@ -39,6 +41,14 @@ final class ChartStyle {
 	private static final int DEFAULT_FONT_SIZE_px = 16;
 	private static final double AVERAGE_CHARACTER_WIDTH_em = 0.56;
 
+	private static final float TOOLTIP_FONT_SIZE_em = 0.8f;
+	private static final int TOOLTIP_ROW_HEIGHT_px = 16;
+	private static final int TOOLTIP_PADDING_px = 8;
+	private static final int TOOLTIP_DISTANCE_px = 6;
+
+	/** Space needed above a point to draw a tooltip. */
+	static final int TOOLTIP_TOTAL_HEIGHT_px = 2 * TOOLTIP_ROW_HEIGHT_px + TOOLTIP_PADDING_px + TOOLTIP_DISTANCE_px;
+
 	private ChartStyle() {
 	}
 
@@ -60,6 +70,27 @@ final class ChartStyle {
 		return new SVGText(x_px, y_px, text, anchor, SVGText.DominantBaseline.MIDDLE).withFontSize_em(fontSize_em)
 				.withStrokeColor(null)
 				.withFillColor(color);
+	}
+
+	/**
+	 * Draws a tooltip with a title and one value above the given point, or below if there is not enough space.
+	 */
+	static void addTooltip(SVGGroup group, double centerX_px, double y_px, String title, String value, int svgWidth_px) {
+		final int boxWidth_px = 2 * TOOLTIP_PADDING_px
+				+ Math.max(estimateWidth_px(title, TOOLTIP_FONT_SIZE_em), estimateWidth_px(value, TOOLTIP_FONT_SIZE_em));
+		final int boxHeight_px = 2 * TOOLTIP_ROW_HEIGHT_px + TOOLTIP_PADDING_px;
+		final long boxX_px = Math.max(0, Math.min(svgWidth_px - boxWidth_px, Math.round(centerX_px - boxWidth_px / 2.0)));
+		final long aboveY_px = Math.round(y_px) - TOOLTIP_DISTANCE_px - boxHeight_px;
+		final long boxY_px = aboveY_px >= 0 ? aboveY_px : Math.round(y_px) + TOOLTIP_DISTANCE_px;
+
+		group.add(new SVGRectangle(boxX_px, boxY_px, boxWidth_px, boxHeight_px).withCornerRadius(4, 4))
+				.withFillColor(Color.WHITE).withFillOpacity(0.95)
+				.withStrokeColor(GRID_COLOR);
+		final long firstRowY_px = boxY_px + TOOLTIP_PADDING_px / 2 + TOOLTIP_ROW_HEIGHT_px / 2;
+		group.add(createText(boxX_px + TOOLTIP_PADDING_px, firstRowY_px, title, SVGText.Anchor.START, TOOLTIP_FONT_SIZE_em,
+				SECONDARY_TEXT_COLOR));
+		group.add(createText(boxX_px + TOOLTIP_PADDING_px, firstRowY_px + TOOLTIP_ROW_HEIGHT_px, value, SVGText.Anchor.START,
+				TOOLTIP_FONT_SIZE_em, TEXT_COLOR));
 	}
 
 	/** The real width is only known by the browser. */
