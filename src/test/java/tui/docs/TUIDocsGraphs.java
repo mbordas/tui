@@ -27,7 +27,9 @@ import tui.ui.components.svg.graph.LineChartBuilder;
 import tui.ui.components.svg.graph.LineChartBuilder.Scale;
 import tui.ui.components.svg.graph.PieChartBuilder;
 import tui.ui.components.svg.graph.SankeyDiagramBuilder;
+import tui.ui.components.svg.graph.ScatterPlotBuilder;
 import tui.ui.components.svg.graph.TreeMapBuilder;
+import tui.ui.components.svg.graph.UIGraph;
 import tui.utils.TUIColors.ColorHSL;
 
 import java.awt.*;
@@ -54,6 +56,7 @@ public class TUIDocsGraphs extends Page {
 		createSankeyDiagramSection(chapter);
 		createTreeMapSection(chapter);
 		createHistogramSection(chapter);
+		createScatterPlotSection(chapter);
 	}
 
 	private static void createPieChartSection(Section chapter) {
@@ -550,6 +553,73 @@ public class TUIDocsGraphs extends Page {
 			.toSVG(700, 320));
 		curves.appendParagraph("The left axis always contains 0. Use 'withZero' or 'withYRange' for the right one, and 'withDrawing' to add any"
 				+ " SVG component.");
+	}
+
+	private static void createScatterPlotSection(Section chapter) {
+		final Section section = chapter.createSubSection("Scatter plot");
+		section.appendParagraph("The ScatterPlotBuilder displays independent points, to show how two quantities are related. The points are"
+				+ " translucent: the areas where they overlap are darker. Move the mouse over a point to read its coordinates.");
+		section.append(new CodeParagraph("""
+				Random random = new Random(8);
+				List<UIGraph.Point> flats = Stream.generate(() -> 25 + 85 * random.nextDouble()).limit(80)
+					.map(area -> new UIGraph.Point(area, 40 + 3.1 * area + 30 * random.nextGaussian())).toList();
+				List<UIGraph.Point> houses = Stream.generate(() -> 70 + 90 * random.nextDouble()).limit(50)
+					.map(area -> new UIGraph.Point(area, 60 + 2.2 * area + 35 * random.nextGaussian())).toList();
+
+				new ScatterPlotBuilder()
+					.addSerie("Flats", flats)
+					.addSerie("Houses", houses)
+					.withZero(Scale.LEFT)
+					.withXFormatter(x -> String.format("%.0f m\u00b2", x))
+					.withYFormatter(Scale.LEFT, y -> String.format("%.0f k\u20ac", y))
+					.withDrawing((svg, coordinates) -> svg.add(new SVGLine(
+							coordinates.getX_px(30), coordinates.getY_px(40 + 3.1 * 30),
+							coordinates.getX_px(110), coordinates.getY_px(40 + 3.1 * 110)))
+						.withStrokeDashArray(6, 4))
+					.toSVG(700, 360);"""));
+		section.appendParagraph("Produces:");
+		Random random = new Random(8);
+		List<UIGraph.Point> flats = Stream.generate(() -> 25 + 85 * random.nextDouble()).limit(80)
+			.map(area -> new UIGraph.Point(area, 40 + 3.1 * area + 30 * random.nextGaussian())).toList();
+		List<UIGraph.Point> houses = Stream.generate(() -> 70 + 90 * random.nextDouble()).limit(50)
+			.map(area -> new UIGraph.Point(area, 60 + 2.2 * area + 35 * random.nextGaussian())).toList();
+		section.append(new ScatterPlotBuilder()
+			.addSerie("Flats", flats)
+			.addSerie("Houses", houses)
+			.withZero(Scale.LEFT)
+			.withXFormatter(x -> String.format("%.0f m\u00b2", x))
+			.withYFormatter(Scale.LEFT, y -> String.format("%.0f k\u20ac", y))
+			.withDrawing((svg, coordinates) -> svg.add(new SVGLine(
+					coordinates.getX_px(30), coordinates.getY_px(40 + 3.1 * 30),
+					coordinates.getX_px(110), coordinates.getY_px(40 + 3.1 * 110)))
+				.withStrokeDashArray(6, 4))
+			.toSVG(700, 360));
+
+		final Section labels = section.createSubSection("Labels and second scale");
+		labels.appendParagraph("The label of a point is displayed when hovering. A serie can be put on a second scale, with its axis on the"
+				+ " right. Use 'withPointFormatter' to write the coordinates in your own way.");
+		labels.append(new CodeParagraph("""
+				new ScatterPlotBuilder()
+					.addSerie("Speed", List.of(new UIGraph.Point(1.2, 95, "Model A"), new UIGraph.Point(2.5, 140, "Model B"),
+						new UIGraph.Point(4.1, 210, "Model C")))
+					.addSerie("Price", List.of(new UIGraph.Point(1.2, 400, "Model A"), new UIGraph.Point(2.5, 950, "Model B"),
+						new UIGraph.Point(4.1, 2300, "Model C")), Scale.RIGHT)
+					.withPointRadius(6)
+					.withXRange(0, 5)
+					.withZero(Scale.LEFT, Scale.RIGHT)
+					.withPointFormatter(point -> String.format("%.0f for %.1f kg", point.y(), point.x()))
+					.toSVG(700, 280);"""));
+		labels.appendParagraph("Produces:");
+		labels.append(new ScatterPlotBuilder()
+			.addSerie("Speed", List.of(new UIGraph.Point(1.2, 95, "Model A"), new UIGraph.Point(2.5, 140, "Model B"),
+				new UIGraph.Point(4.1, 210, "Model C")))
+			.addSerie("Price", List.of(new UIGraph.Point(1.2, 400, "Model A"), new UIGraph.Point(2.5, 950, "Model B"),
+				new UIGraph.Point(4.1, 2300, "Model C")), Scale.RIGHT)
+			.withPointRadius(6)
+			.withXRange(0, 5)
+			.withZero(Scale.LEFT, Scale.RIGHT)
+			.withPointFormatter(point -> String.format("%.0f for %.1f kg", point.y(), point.x()))
+			.toSVG(700, 280));
 	}
 
 	private static Map<Double, Double> toMonths(double... values) {

@@ -38,6 +38,9 @@ public class UIGraph {
 	public static long PADDING_px = 30;
 
 	public record Point(double x, double y, String label) {
+		public Point(double x, double y) {
+			this(x, y, null);
+		}
 	}
 
 	private Color m_backgroundColor = null;

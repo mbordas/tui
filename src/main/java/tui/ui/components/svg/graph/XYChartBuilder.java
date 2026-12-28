@@ -95,7 +95,7 @@ abstract class XYChartBuilder<B extends XYChartBuilder<B>> {
 	private record TooltipRow(String label, String value, ColorHSL color) {
 	}
 
-	private record Plot(int left_px, int top_px, int width_px, int height_px) {
+	record Plot(int left_px, int top_px, int width_px, int height_px) {
 		int right_px() {
 			return left_px + width_px;
 		}
@@ -416,7 +416,7 @@ abstract class XYChartBuilder<B extends XYChartBuilder<B>> {
 	/**
 	 * Splits the plot into vertical bands, one for each abscissa. When the points are too close to each other, some of them are skipped.
 	 */
-	private void addHovering(SVG svg, List<ColoredSerie> series, Plot plot, int width_px) {
+	void addHovering(SVG svg, List<ColoredSerie> series, Plot plot, int width_px) {
 		if(series.isEmpty()) {
 			return;
 		}
@@ -467,7 +467,7 @@ abstract class XYChartBuilder<B extends XYChartBuilder<B>> {
 		return exact.setScale(Math.max(2, 6 - nbIntegerDigits), RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();
 	}
 
-	private String formatY(Scale scale, double y) {
+	String formatY(Scale scale, double y) {
 		final Function<Double, String> formatter = m_yFormatters.get(scale);
 		return formatter != null ? formatter.apply(y)
 				: formatNumber(y);
