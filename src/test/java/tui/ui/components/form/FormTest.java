@@ -31,13 +31,15 @@ import tui.utils.TestUtils;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import java.io.File;
-import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.Assert.assertEquals;
@@ -141,7 +143,7 @@ public class FormTest extends TestWithBackend {
 	}
 
 	@Test
-	public void emptyFieldsShouldBeSentToBackendToo() {
+	public void emptyFieldsShouldBeSentToBackendToo() throws IOException {
 		final Page page = new Page("FormTest", "/index");
 		final Form form = page.append(new Form("Form title", "/form"));
 		form.createInputString("Label", "string");
@@ -150,7 +152,9 @@ public class FormTest extends TestWithBackend {
 		final AtomicReference<RequestReader> referenceToReader = new AtomicReference<>();
 		registerWebServiceForFormSubmission(referenceToReader);
 
-		try(final Browser browser = startAndBrowse(page).browser()) {
+		try(final BackendAndBrowser backendAndBrowser = startAndBrowse(page)) {
+			final Browser browser = backendAndBrowser.browser();
+
 			browser.typeFormField(form.getTitle(), "Label", "my string");
 			// Leaving the email field empty
 			browser.submitForm(form.getTitle());
@@ -162,14 +166,16 @@ public class FormTest extends TestWithBackend {
 	}
 
 	@Test
-	public void refresh() {
+	public void refresh() throws IOException {
 		final String formTitle = "Form title";
 		final String inputStringLabel = "Label";
 		final String inputStringName = "string";
 
 		final TestUtils.UpdatablePage updatablePage = TestUtils.createPageWithUpdatablePanel();
 
-		try(final Browser browser = startAndBrowse(updatablePage.page()).browser()) {
+		try(final BackendAndBrowser backendAndBrowser = startAndBrowse(updatablePage.page())) {
+			final Browser browser = backendAndBrowser.browser();
+
 			final AtomicReference<RequestReader> referenceToReader = new AtomicReference<>();
 
 			registerWebServiceToRefreshPanelWithForm(updatablePage.panel().getSource(), formTitle, inputStringLabel, inputStringName);
@@ -207,23 +213,25 @@ public class FormTest extends TestWithBackend {
 	}
 
 	@Test
-	public void usesSessionParameters() {
+	public void usesSessionParameters() throws IOException {
 		final Page page = new Page("FormTest", "/index");
 		page.setSessionParameter("sessionId", "mysessionid");
 		page.append(new Form("Test form", "/form"));
 
-		final Browser browser = startAndBrowse(page).browser();
+		try(final BackendAndBrowser backendAndBrowser = startAndBrowse(page)) {
+			final Browser browser = backendAndBrowser.browser();
 
-		final AtomicReference<RequestReader> reader = new AtomicReference<>();
-		registerWebServiceForFormSubmission(reader);
+			final AtomicReference<RequestReader> reader = new AtomicReference<>();
+			registerWebServiceForFormSubmission(reader);
 
-		browser.submitForm("Test form");
+			browser.submitForm("Test form");
 
-		assertEquals("mysessionid", reader.get().getStringParameter("sessionId"));
+			assertEquals("mysessionid", reader.get().getStringParameter("sessionId"));
+		}
 	}
 
 	@Test
-	public void update() {
+	public void update() throws IOException {
 		final Page page = new Page("Form update", "/index");
 		final Form form1 = page.append(new Form("Update 1/2", "/form1"));
 		form1.createInputString("login", "login");
@@ -244,39 +252,43 @@ public class FormTest extends TestWithBackend {
 			return Form.buildSuccessfulSubmissionResponse();
 		});
 
-		final Browser browser = startAndBrowse(page).browser();
-		browser.typeFormField(form1.getTitle(), "login", "test login");
-		browser.submitForm(form1.getTitle());
-		wait_s(0.1);
+		try(final BackendAndBrowser backendAndBrowser = startAndBrowse(page)) {
+			final Browser browser = backendAndBrowser.browser();
+			browser.typeFormField(form1.getTitle(), "login", "test login");
+			browser.submitForm(form1.getTitle());
+			wait_s(0.1);
 
-		browser.typeFormField(form2.getTitle(), "email", "test@email.fr");
-		browser.submitForm(form2.getTitle());
-		wait_s(0.1);
+			browser.typeFormField(form2.getTitle(), "email", "test@email.fr");
+			browser.submitForm(form2.getTitle());
+			wait_s(0.1);
 
-		assertEquals("test login", param1.get());
-		assertEquals("test@email.fr", param2.get());
+			assertEquals("test login", param1.get());
+			assertEquals("test@email.fr", param2.get());
+		}
 	}
 
 	@Test
-	public void errorOnSubmit() {
+	public void errorOnSubmit() throws IOException {
 		final Form form = new Form("Error will occur on submit", "/form");
 		form.createInputString("Message", "message");
 		final Page page = new Page("Error on submit", "/index");
 		page.append(form);
 
-		final Browser browser = startAndBrowse(page).browser();
-		browser.typeFormField(form.getTitle(), "Message", "entered value");
-		browser.submitForm(form.getTitle());
-		wait_s(0.1);
+		try(final BackendAndBrowser backendAndBrowser = startAndBrowse(page)) {
+			final Browser browser = backendAndBrowser.browser();
+			browser.typeFormField(form.getTitle(), "Message", "entered value");
+			browser.submitForm(form.getTitle());
+			wait_s(0.1);
 
-		final WebElement formElement = browser.getForm(form.getTitle());
+			final WebElement formElement = browser.getForm(form.getTitle());
 
-		assertTrue(browser.isOnTechnicalError(formElement));
-		assertEquals("Error: HTTP error, status = 404", browser.getTechnicalErrorMessage(formElement));
+			assertTrue(browser.isOnTechnicalError(formElement));
+			assertEquals("Error: HTTP error, status = 404", browser.getTechnicalErrorMessage(formElement));
+		}
 	}
 
 	@Test
-	public void supportForRadio() {
+	public void supportForRadio() throws IOException {
 		final Form form = new Form("Select radio option", "/form/radio");
 		final FormInputRadio inputRadio = form.createInputRadio("Options", "radio");
 		inputRadio.addOption("First option", "option1");
@@ -285,24 +297,26 @@ public class FormTest extends TestWithBackend {
 		final Page page = new Page("supportForRadio", "/index");
 		page.append(form);
 
-		final Browser browser = startAndBrowse(page).browser();
+		try(final BackendAndBrowser backendAndBrowser = startAndBrowse(page)) {
+			final Browser browser = backendAndBrowser.browser();
 
-		final AtomicReference<String> valueSentToBackend = new AtomicReference<>();
-		m_backend.registerWebService(form.getTarget(), (uri, request, response) -> {
-			final RequestReader reader = new RequestReader(request);
-			valueSentToBackend.set(reader.getStringParameter(inputRadio.getName()));
-			return Form.buildSuccessfulSubmissionResponse();
-		});
+			final AtomicReference<String> valueSentToBackend = new AtomicReference<>();
+			registerWebService(form.getTarget(), (uri, request, response) -> {
+				final RequestReader reader = new RequestReader(request);
+				valueSentToBackend.set(reader.getStringParameter(inputRadio.getName()));
+				return Form.buildSuccessfulSubmissionResponse();
+			});
 
-		browser.selectFormRadio(form.getTitle(), inputRadio.getName(), "option2");
-		browser.submitForm(form.getTitle());
-		wait_s(0.1);
+			browser.selectFormRadio(form.getTitle(), inputRadio.getName(), "option2");
+			browser.submitForm(form.getTitle());
+			wait_s(0.1);
 
-		assertEquals("option2", valueSentToBackend.get());
+			assertEquals("option2", valueSentToBackend.get());
+		}
 	}
 
 	@Test
-	public void uploadFile() {
+	public void uploadFile() throws Exception {
 		final Form form = new Form("Error will occur on submit", "/form");
 		form.createInputString("Name", "name");
 		form.createInputFile("File", "file");
@@ -312,39 +326,37 @@ public class FormTest extends TestWithBackend {
 		final File fileToUpload = new File("target/test-classes/form/file_to_upload.txt");
 		final File folderWhereToUpload = new File("target/test-classes/temp");
 		folderWhereToUpload.mkdir();
+		final File expectedUploadedFile = new File(folderWhereToUpload, "UploadedName.txt");
+		Files.deleteIfExists(expectedUploadedFile.toPath()); // It may come from a previous run
 
-		final Browser browser = startAndBrowse(page).browser();
+		final CountDownLatch uploadIsDone = new CountDownLatch(1);
 
-		registerWebService(form.getTarget(), (uri, request, response) -> {
-			System.out.println("URI = " + uri);
-			final RequestReader reader = new RequestReader(request);
+		try(final BackendAndBrowser backendAndBrowser = startAndBrowse(page)) {
+			final Browser browser = backendAndBrowser.browser();
 
-			final String newName = reader.getStringParameter("name");
-			final InputStream inputStream = reader.getFileInputStream("file");
+			registerWebService(form.getTarget(), (uri, request, response) -> {
+				final RequestReader reader = new RequestReader(request);
 
-			File uploadedFile = new File(folderWhereToUpload, newName);
-			try(FileOutputStream fos = new FileOutputStream(uploadedFile)) {
-				fos.write(inputStream.readAllBytes());
-			}
+				final String newName = reader.getStringParameter("name");
+				final InputStream inputStream = reader.getFileInputStream("file");
 
-			return Form.buildSuccessfulSubmissionResponse();
-		});
+				final File uploadedFile = new File(folderWhereToUpload, newName);
+				try(FileOutputStream fos = new FileOutputStream(uploadedFile)) {
+					fos.write(inputStream.readAllBytes());
+				}
+				uploadIsDone.countDown();
 
-		browser.typeFormField(form.getTitle(), "Name", "UploadedName.txt");
-		browser.selectFormFile(form.getTitle(), "File", fileToUpload);
-		browser.submitForm(form.getTitle());
-		wait_s(1);
+				return Form.buildSuccessfulSubmissionResponse();
+			});
 
-		File expectedUploadedFile = new File(folderWhereToUpload, "UploadedName.txt");
-		assertTrue(expectedUploadedFile.exists());
+			browser.typeFormField(form.getTitle(), "Name", expectedUploadedFile.getName());
+			browser.selectFormFile(form.getTitle(), "File", fileToUpload);
+			browser.submitForm(form.getTitle());
 
-		String testedContent;
-		try(FileInputStream fis = new FileInputStream(expectedUploadedFile)) {
-			testedContent = new String(fis.readAllBytes());
-		} catch(IOException e) {
-			throw new RuntimeException(e);
+			assertTrue("The file has not been uploaded", uploadIsDone.await(10, TimeUnit.SECONDS));
 		}
-		assertEquals("Uploaded content.", testedContent);
+
+		assertEquals("Uploaded content.", Files.readString(expectedUploadedFile.toPath()));
 	}
 
 }

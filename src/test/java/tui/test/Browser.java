@@ -1,4 +1,4 @@
-/* Copyright (c) 2024, Mathieu Bordas
+/* Copyright (c) 2026, Mathieu Bordas
 All rights reserved.
 
 Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
@@ -72,6 +72,8 @@ public class Browser implements Closeable {
 	public Browser(int port, boolean withGUI) {
 		m_host = String.format("http://localhost:%d", port);
 		final FirefoxOptions options = new FirefoxOptions();
+		// The date inputs follow the format of the host (day first in French), instead of the language of Firefox.
+		options.addPreference("intl.regional_prefs.use_os_locales", true);
 		if(!withGUI) {
 			options.addArguments("--headless");
 			options.addArguments("--disable-gpu");

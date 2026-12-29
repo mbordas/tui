@@ -1,4 +1,4 @@
-/* Copyright (c) 2024, Mathieu Bordas
+/* Copyright (c) 2026, Mathieu Bordas
 All rights reserved.
 
 Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
@@ -17,6 +17,7 @@ package tui.ui.components.form;
 
 import org.junit.Ignore;
 import org.junit.Test;
+import tui.http.TUIBackend;
 import tui.test.Browser;
 import tui.test.TestWithBackend;
 import tui.test.WebServiceSpy;
@@ -36,27 +37,32 @@ public class SearchTest extends TestWithBackend {
 	 * the entered value.
 	 */
 	@Test
-	public void refreshWithOneInput() {
+	public void refreshWithOneInput() throws Exception {
 		final Page page = new Page("Search", "/search");
 		final Search search = page.append(new Search("refreshWithOneInput", "One input", "oneInput"));
 		final Paragraph paragraphToBeRefreshed = page.append(new Paragraph());
 		paragraphToBeRefreshed.setSource("/paragraph");
 		search.connectListener(paragraphToBeRefreshed);
 
-		startBackend(page);
-		final WebServiceSpy webServiceSpy = registerWebServiceSpy(paragraphToBeRefreshed);
+		try(final TUIBackend ignored = startBackend(page);
+				final Browser browser = startBrowser()) {
+			final WebServiceSpy webServiceSpy = registerWebServiceSpy(paragraphToBeRefreshed);
 
-		final Browser browser = startBrowser();
-		browser.open(page.getSource());
-		browser.typeSearch(search.getTitle(), "oneInput", "value1");
-		browser.submitSearch(search.getTitle());
+			browser.open(page.getSource());
+			browser.typeSearch(search.getTitle(), "oneInput", "value1");
+			browser.submitSearch(search.getTitle());
 
-		assertNotNull(webServiceSpy.getRequestReader());
-		assertEquals("value1", webServiceSpy.getRequestReader().getStringParameter("oneInput"));
+			assertNotNull(webServiceSpy.getRequestReader());
+			assertEquals("value1", webServiceSpy.getRequestReader().getStringParameter("oneInput"));
+		}
 	}
 
+	/**
+	 * This test only passes if the host is in French: the date is typed with the day first, and the browser expects the format of the host
+	 * (see the constructor of {@link Browser}).
+	 */
 	@Test
-	public void refreshWithAdditionalInputs() {
+	public void refreshWithAdditionalInputs() throws Exception {
 		final Page page = new Page("Search", "/search");
 		final Search search = page.append(new Search("refreshWithAdditionalInputs", "One input", "firstInput"));
 		search.createInputDayHHmm("Date", "secondInput");
@@ -64,22 +70,23 @@ public class SearchTest extends TestWithBackend {
 		paragraphToBeRefreshed.setSource("/paragraph");
 		search.connectListener(paragraphToBeRefreshed);
 
-		startBackend(page);
-		final WebServiceSpy webServiceSpy = registerWebServiceSpy(paragraphToBeRefreshed);
+		try(final TUIBackend ignored = startBackend(page);
+				final Browser browser = startBrowser()) {
+			final WebServiceSpy webServiceSpy = registerWebServiceSpy(paragraphToBeRefreshed);
 
-		final Browser browser = startBrowser();
-		browser.open(page.getSource());
-		browser.typeSearch(search.getTitle(), "firstInput", "value1");
-		browser.typeSearch(search.getTitle(), "secondInput", "18/02/2025 22:37");
-		browser.submitSearch(search.getTitle());
+			browser.open(page.getSource());
+			browser.typeSearch(search.getTitle(), "firstInput", "value1");
+			browser.typeSearch(search.getTitle(), "secondInput", "18/02/2025 22:37");
+			browser.submitSearch(search.getTitle());
 
-		assertNotNull(webServiceSpy.getRequestReader());
-		assertEquals("value1", webServiceSpy.getRequestReader().getStringParameter("firstInput"));
-		assertEquals("2025-02-18T22:37", webServiceSpy.getRequestReader().getStringParameter("secondInput"));
+			assertNotNull(webServiceSpy.getRequestReader());
+			assertEquals("value1", webServiceSpy.getRequestReader().getStringParameter("firstInput"));
+			assertEquals("2025-02-18T22:37", webServiceSpy.getRequestReader().getStringParameter("secondInput"));
+		}
 	}
 
 	@Test
-	public void supportForRadioButton() {
+	public void supportForRadioButton() throws Exception {
 		final Page page = new Page("Search", "/search");
 		final Search search = page.append(new Search("supportForRadioButton", "One input", "firstInput"));
 		search.createInputRadio("Radio", "secondInput")
@@ -90,23 +97,24 @@ public class SearchTest extends TestWithBackend {
 		paragraphToBeRefreshed.setSource("/paragraph");
 		search.connectListener(paragraphToBeRefreshed);
 
-		startBackend(page);
-		final WebServiceSpy webServiceSpy = registerWebServiceSpy(paragraphToBeRefreshed);
+		try(final TUIBackend ignored = startBackend(page);
+				final Browser browser = startBrowser()) {
+			final WebServiceSpy webServiceSpy = registerWebServiceSpy(paragraphToBeRefreshed);
 
-		final Browser browser = startBrowser();
-		browser.open(page.getSource());
-		browser.typeSearch(search.getTitle(), "firstInput", "value1");
-		browser.selectSearchRadio(search.getTitle(), "secondInput", "three");
-		browser.submitSearch(search.getTitle());
+			browser.open(page.getSource());
+			browser.typeSearch(search.getTitle(), "firstInput", "value1");
+			browser.selectSearchRadio(search.getTitle(), "secondInput", "three");
+			browser.submitSearch(search.getTitle());
 
-		assertNotNull(webServiceSpy.getRequestReader());
-		assertEquals("value1", webServiceSpy.getRequestReader().getStringParameter("firstInput"));
-		assertEquals("three", webServiceSpy.getRequestReader().getStringParameter("secondInput"));
+			assertNotNull(webServiceSpy.getRequestReader());
+			assertEquals("value1", webServiceSpy.getRequestReader().getStringParameter("firstInput"));
+			assertEquals("three", webServiceSpy.getRequestReader().getStringParameter("secondInput"));
+		}
 	}
 
 	@Ignore
 	@Test
-	public void displayInColumns() throws InterruptedException {
+	public void displayInColumns() throws Exception {
 		final Page page = new Page("Search", "/search");
 		final Search search = page.append(new Search("supportForRadioButton", "One input", "firstInput"));
 		search.createInputRadio("Radio", "secondInput")
@@ -120,11 +128,11 @@ public class SearchTest extends TestWithBackend {
 
 		//		search.displayLikeForm(3);
 
-		startBackend(page);
-
-		final Browser browser = startBrowser();
-		browser.open(page.getSource());
-		Thread.sleep(60_000);
+		try(final TUIBackend ignored = startBackend(page);
+				final Browser browser = startBrowser()) {
+			browser.open(page.getSource());
+			Thread.sleep(60_000);
+		}
 	}
 
 }

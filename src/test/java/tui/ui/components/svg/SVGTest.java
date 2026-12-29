@@ -15,6 +15,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 package tui.ui.components.svg;
 
+import org.junit.After;
 import org.junit.Test;
 import org.openqa.selenium.By;
 import org.openqa.selenium.WebElement;
@@ -35,6 +36,11 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 
 public class SVGTest extends TestWithBackend {
+
+	@After
+	public void resetPrettyPrint() {
+		HTMLNode.PRETTY_PRINT = false; // Shared by all the test classes
+	}
 
 	@Test
 	public void toURLForCSS() {
